@@ -26,3 +26,7 @@
 !/tests/check.py
 !/tests/gui.py
 !/tests/scheduler.py
+!/tests/radar.py
+!/tests/radar_sensor.py
+!/assets/audio/
+!/assets/audio/*.wav

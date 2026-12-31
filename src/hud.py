@@ -1,4 +1,5 @@
 from orion_type import write,wordmark
+import glass
 import datetime,math,cairo,gi
 from functools import lru_cache
 from io import BytesIO
@@ -79,6 +80,7 @@ def draw(window,g,data,c):
         g.move_to(x,y)
         PangoCairo.show_layout(g,layout)
     def box(x,y,w,h,title):
+        glass.under(g,x,y,w,h)
         g.set_source_surface(frame(w,h),x,y)
         g.paint_with_alpha(c['Opacità']/85 if c['Opacità']<=85 else 1)
         text(x+34,y+19,title,21,titles.get(title.split()[0],ice),w-50)
@@ -108,6 +110,7 @@ def draw(window,g,data,c):
         line([(x-r*3,y),(x+r*3,y)],ink,1)
         line([(x,y-r*3),(x,y+r*3)],ink,1)
     if window.kind==7:
+        glass.under(g,0,0,820,294)
         g.set_source_surface(calendar_face(now.date()),0,0)
         g.paint()
         return True
@@ -139,6 +142,7 @@ def draw(window,g,data,c):
         name,kind,distance=window.astro
         left=center-398
         top=base-69
+        glass.under(g,left,top,796,138)
         g.set_source_surface(frame(796,138),left,top)
         g.paint_with_alpha(min(1,c['Opacità']/85))
         text(left+35,top+18,'OGGETTO CELESTE',16,ice,292)

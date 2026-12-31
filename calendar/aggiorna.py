@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Render del desktop panoramico, aggiornato localmente ogni giorno."""
+import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 from functools import lru_cache
@@ -147,8 +148,14 @@ def holiday(day):
     if day.month==12 and 15<=day.day<=23: return 'BUONE FESTE · NATALE IN ARRIVO'
     return ''
 
-FONT='/usr/share/fonts/truetype/noto/NotoSansDisplay-CondensedMedium.ttf'
-BOLD='/usr/share/fonts/truetype/noto/NotoSansDisplay-SemiCondensedBold.ttf'
+def font_path(name):
+    """Cerca il font ovunque: Debian, Arch e Slackware usano cartelle diverse."""
+    for root,_,files in os.walk('/usr/share/fonts'):
+        if name in files:return os.path.join(root,name)
+    return subprocess.check_output(['fc-match','-f','%{file}',name.split('-')[0].split('.')[0]],text=True)
+
+FONT=font_path('NotoSansDisplay-CondensedMedium.ttf')
+BOLD=font_path('NotoSansDisplay-SemiCondensedBold.ttf')
 DAYS=['LUNEDÌ','MARTEDÌ','MERCOLEDÌ','GIOVEDÌ','VENERDÌ','SABATO','DOMENICA']
 MONTHS=['GENNAIO','FEBBRAIO','MARZO','APRILE','MAGGIO','GIUGNO','LUGLIO','AGOSTO','SETTEMBRE','OTTOBRE','NOVEMBRE','DICEMBRE']
 AMBER=(255,175,95,255)
@@ -672,7 +679,7 @@ def scene_calendar(day,label,number):
     ink=(242,242,235,255); accent=(*accent,255)
     if style=='landscape':
         # Una data editoriale, discreta, con il tono dell'alba nel paesaggio.
-        serif='/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf'
+        serif=font_path('DejaVuSerif.ttf')
         d.rounded_rectangle((0,0,width-1,height-1),radius=18,fill=(9,22,29,150))
         d.line((27,17,716,17),fill=accent,width=2)
         d.text((29,27),f'{day.day} {MONTHS[day.month-1].title()} {day.year}',font=ImageFont.truetype(serif,46),fill=ink)
@@ -762,27 +769,76 @@ if __name__=='__main__': main()
 
 
 def orion_frame(width,height,rgb):
+    """Vetro sfaccettato con riflessi con contorno luminoso: alone, doppia linea e angoli rifiniti."""
+    S=3                                            # disegno ingrandito, poi ridotto: linee nitide
     accent=(*rgb,255)
-    panel=Image.new('RGBA',(width,height))
-    # Vetro scuro sfumato e cornice sfaccettata, con una luce coordinata
-    # alla fotografia. La decorazione festiva ha una propria area luminosa.
-    shape=[(2,34),(34,2),(width-23,2),(width-2,23),(width-2,height-34),(width-34,height-2),(22,height-2),(2,height-22)]
-    mask=Image.new('L',(width,height)); ImageDraw.Draw(mask).polygon(shape,fill=255)
-    gradient=Image.new('RGBA',(width,height)); gd=ImageDraw.Draw(gradient)
+    bright=tuple(round(c+(255-c)*.65) for c in rgb)
+
+    def octagon(inset=0):
+        pts=[(4,35),(35,4),(width-24,4),(width-4,24),(width-4,height-35),(width-35,height-4),(23,height-4),(4,height-23)]
+        k=.414
+        move=[(1,k),(k,1),(-k,1),(-1,k),(-1,-k),(-k,-1),(k,-1),(1,-k)]
+        return [((x+mx*inset)*S,(y+my*inset)*S) for (x,y),(mx,my) in zip(pts,move)]
+
+    size=(width*S,height*S)
+    mask=Image.new('L',size); ImageDraw.Draw(mask).polygon(octagon(),fill=255)
+    # lastra trasparente: tinta leggera, lo sfondo sfocato dietro fa il vetro
+    gradient=Image.new('RGBA',size); gd=ImageDraw.Draw(gradient)
     for x in range(width):
         ratio=x/(width-1)
-        tint=0.07+0.07*ratio
-        color=tuple(round(5*(1-tint)+channel*tint) for channel in rgb)
-        gd.line((x,0,x,height),fill=(*color,round(227-39*ratio)))
+        tint=0.10+0.08*ratio
+        color=tuple(round(6*(1-tint)+channel*tint) for channel in rgb)
+        gd.rectangle((x*S,0,x*S+S-1,size[1]),fill=(*color,round(142-30*ratio)))
     gradient.putalpha(ImageChops.multiply(gradient.getchannel('A'),mask))
+    panel=Image.new('RGBA',size)
     panel.alpha_composite(gradient)
-    glow=Image.new('RGBA',(width,height)); gl=ImageDraw.Draw(glow)
-    gl.ellipse((width-263,43,width-32,height-22),fill=(*rgb,65))
-    glow=glow.filter(ImageFilter.GaussianBlur(38));glow.putalpha(ImageChops.multiply(glow.getchannel('A'),mask));panel.alpha_composite(glow)
+    # riflessi morbidi, senza linee: luce dall'alto, chiarore nell'angolo e bordo che rifrange
+    shine=Image.new('L',size,0); sd=ImageDraw.Draw(shine)
+    top=max(1,round(height*.55))
+    for y in range(top):
+        sd.rectangle((0,y*S,size[0],y*S+S-1),fill=round(40*(1-y/top)**2))
+    for y in range(height-30,height):
+        sd.rectangle((0,y*S,size[0],y*S+S-1),fill=round(18*((y-height+30)/30)**2))
+    spot=Image.new('L',size,0)
+    ImageDraw.Draw(spot).ellipse((-width*.20*S,-height*.55*S,width*.55*S,height*.42*S),fill=30)
+    shine=ImageChops.add(shine,spot.filter(ImageFilter.GaussianBlur(min(width,height)*.14*S)))
+    rim=Image.new('L',size,0); rd=ImageDraw.Draw(rim)
+    edge=octagon(3)
+    rd.line([*edge,edge[0],edge[1]],fill=62,width=7*S,joint='curve')
+    shine=ImageChops.add(shine,rim.filter(ImageFilter.GaussianBlur(5*S)))
+    # grana finissima del vetro smerigliato
+    grain=Image.effect_noise((width,height),22).resize(size,Image.Resampling.NEAREST).point(lambda v:max(0,v-128)//6)
+    shine=ImageChops.add(shine,grain)
+    white=Image.new('RGBA',size,(235,248,255,0)); white.putalpha(ImageChops.multiply(shine,mask))
+    panel.alpha_composite(white)
+    glow=Image.new('RGBA',size); gl=ImageDraw.Draw(glow)
+    gl.ellipse(((width-263)*S,43*S,(width-32)*S,(height-22)*S),fill=(*rgb,40))
+    glow=glow.filter(ImageFilter.GaussianBlur(38*S));glow.putalpha(ImageChops.multiply(glow.getchannel('A'),mask));panel.alpha_composite(glow)
+
+    def trace(draw,points,fill,w):
+        draw.line([*points,points[1]],fill=fill,width=round(w*S),joint='curve')
+
+    ring=octagon()+[octagon()[0]]
+    corners=[[(5,80),(5,35),(35,5),(225,5)],
+             [(width-205,height-5),(width-35,height-5),(width-5,height-35),(width-5,height-81)]]
+    corners=[[(x*S,y*S) for x,y in path] for path in corners]
+    # alone: una luce morbida attorno a tutto il bordo, più forte sugli angoli
+    light=Image.new('RGBA',size,(*rgb,0)); ld=ImageDraw.Draw(light)
+    trace(ld,ring,(*rgb,115),3)
+    for path in corners: ld.line(path,fill=(*rgb,215),width=5*S,joint='curve')
+    panel.alpha_composite(light.filter(ImageFilter.GaussianBlur(2.5*S)))
     d=ImageDraw.Draw(panel)
-    d.line(shape+[shape[0]],fill=(*rgb,160),width=2)
-    d.line([(3,79),(3,34),(34,3),(225,3)],fill=accent,width=5)
-    d.line([(width-205,height-3),(width-34,height-3),(width-3,height-34),(width-3,height-81)],fill=accent,width=5)
-    d.line([(25,height-13),(min(465,width-36),height-13)],fill=(*rgb,100),width=1)
-    d.line([(34,16),(228,16)],fill=(*rgb,75),width=1)
-    return panel
+    d.line(octagon(2.4)[:4],fill=(255,255,255,65),width=round(.6*S),joint='curve')      # spigolo del vetro illuminato
+    trace(d,ring,(*rgb,205),.8)                                   # linea esterna
+    trace(d,octagon(6)+[octagon(6)[0]],(*rgb,65),.5)               # filo interno
+    for path in corners:                                           # angoli con anima chiara
+        d.line(path,fill=accent,width=2*S,joint='curve')
+        d.line(path,fill=(*bright,255),width=round(.7*S),joint='curve')
+        for x,y in (path[0],path[-1]):
+            d.ellipse((x-2.1*S,y-2.1*S,x+2.1*S,y+2.1*S),fill=(*bright,255))
+    # tacche sugli altri due angoli
+    for path in ([(width-62,9),(width-26,9),(width-9,26),(width-9,62)],[(9,height-60),(9,height-25),(25,height-9),(60,height-9)]):
+        d.line([(x*S,y*S) for x,y in path],fill=(*bright,165),width=S,joint='curve')
+    d.line([(25*S,(height-13)*S),(min(465,width-36)*S,(height-13)*S)],fill=(*rgb,100),width=S)
+    d.line([(34*S,16*S),(228*S,16*S)],fill=(*rgb,75),width=S)
+    return panel.resize((width,height),Image.Resampling.LANCZOS)

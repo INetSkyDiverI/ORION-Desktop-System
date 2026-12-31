@@ -24,11 +24,19 @@ if control:
     center.open_center()
 else:
     windows=[]
+    import threat_monitor,radar_panel,radar_detail,radar_siren,glass
+    siren=radar_siren.Siren()
+    radar_panel.siren_on=siren.enabled
+    threats=threat_monitor.Monitor().start()
     def render(w,g):
         g.set_operator(cairo.OPERATOR_SOURCE)
         g.set_source_rgba(0,0,0,0)
         g.paint()
         g.set_operator(cairo.OPERATOR_OVER)
+        glass.view['origin']=tuple(w.get_position())
+        if w.kind==8:
+            radar_panel.draw(g,threats.snapshot(),c,w.zoom)
+            return True
         return hud.draw(w,g,data,c)
     def tick():
         global data,c
@@ -38,6 +46,9 @@ else:
             except Exception as error:print(error,flush=True)
         data=(*system_monitor.read(c),network_monitor.sample(),system_monitor.gpu())
         monitors=layout.screens()
+        if not preview:
+            siren.check(threats.snapshot())
+            glass.update(monitors,layout.canvas(monitors),wall.state.exists())
         signature=tuple(monitors)
         if not preview and wall.state.exists() and signature!=getattr(tick,"last",None):
             try:
@@ -99,8 +110,29 @@ else:
                 bridge.resize(bw,bh)
                 bridge.route=(796,398,70,70,70)
             bridge.queue_draw()
+        # radar: tra la scheda centrale e il calendario in basso a destra
+        radar=windows[8]
+        cal_x,cal_y,_,cal_h=boxes[4]
+        edge=ox+width//2+int(398*scale)
+        zoom=min(cal_h/radar_panel.HEIGHT,(cal_x-edge-int(30*scale))/radar_panel.WIDTH)
+        if zoom>=.6*scale:
+            w,h=radar_panel.WIDTH*zoom,radar_panel.HEIGHT*zoom
+            place=(edge+(cal_x-edge-int(w))//2,cal_y+cal_h-int(h))
+        else:                                              # monitor singolo: sotto memoria, disco e rete
+            x,y,a,b=boxes[2]
+            zoom=a/radar_panel.WIDTH
+            place=(x,y+b+int(8*scale))
+            if place[1]+radar_panel.HEIGHT*zoom>cal_y:zoom=0
+        show=c['HUD'] and zoom>0
+        radar.set_visible(show)
+        if show:
+            rw,rh=int(radar_panel.WIDTH*zoom),int(radar_panel.HEIGHT*zoom)
+            radar.zoom=zoom
+            radar.resize(rw,rh)
+            radar.move(*place)
+            radar.queue_draw()
         return True
-    for i in range(8):
+    for i in range(9):
         w=Gtk.Window()
         w.kind=i
         w.set_visual(w.get_screen().get_rgba_visual())
@@ -113,15 +145,41 @@ else:
         w.stick()
         w.connect('draw',render)
         w.realize()
-        w.get_window().set_pass_through(True)
+        w.get_window().set_pass_through(i!=8)                 # il radar riceve i clic
         windows.append(w)
+    windows[8].zoom=1
+    def click(w,event):
+        state=threats.snapshot()
+        # fuori da un indirizzo preciso si apre l'evento più recente
+        ip=radar_panel.hit(event.x/w.zoom,event.y/w.zoom) or (state['events'][0][3] if state['events'] else None)
+        print('radar: clic',int(event.x),int(event.y),event.button,ip,flush=True)
+        if event.button==1:siren.stop()                       # un clic sul radar la zittisce
+        if event.button==1 and ip==radar_panel.SIREN:
+            radar_panel.siren_on=siren.toggle()
+            if siren.enabled:siren.play('sicuro' if threats.snapshot()['level']<2 else 'scansione')                     # riaccendendola si sente com'è
+            w.queue_draw()
+        elif event.button==1 and ip==radar_panel.CLEAR:
+            if radar_panel.ask_clear():threats.clear()
+            w.queue_draw()
+        elif event.button==1 and ip:
+            try:radar_detail.open_window(ip,state,threats.clear)
+            except Exception as error:print('radar:',error,flush=True)
+        return True
+    windows[8].add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    windows[8].connect('button-press-event',click)
+    windows[8].get_window().set_cursor(Gdk.Cursor.new_from_name(windows[8].get_display(),'pointer'))
     tick()
     GLib.timeout_add(1000,tick)
+    def sweep():
+        if windows[8].get_visible():windows[8].queue_draw()
+        return True
+    GLib.timeout_add(45,sweep)
     if preview:
         def capture():
             from PIL import Image
             wall.compose(wall.files[6],False,'logs/preview.jpg',Gdk.get_default_root_window().get_geometry()[2:])
             im=Image.open('logs/preview.jpg')
+            glass.show('logs/preview.jpg')
             for w in windows:
                 if not w.get_visible():continue
                 s=cairo.ImageSurface(cairo.FORMAT_ARGB32,*w.get_size())

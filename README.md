@@ -1,6 +1,6 @@
 # NetSkyDiver · ORION Desktop System
 
-HUD locale per **XFCE con X11, compositing e xfdesktop**, sviluppato su Debian 12. GTK 3, Cairo, Python 3 e psutil. Include 14 sfondi panoramici, Calendario Terrestre, telemetria, logo NetSkyDiver e scheda astronomica sincronizzata. Nessun servizio cloud necessario.
+HUD locale per **XFCE con X11, compositing e xfdesktop**, per Debian 12, Arch Linux e Slackware 15. GTK 3, Cairo, Python 3 e psutil. Include 14 sfondi panoramici, Calendario Terrestre, telemetria, logo NetSkyDiver, scheda astronomica sincronizzata, riquadri in vetro smerigliato e **NetSkyRadar**, il radar che avvisa di scansioni e attacchi. Nessun servizio cloud necessario.
 
 ## Schermate
 
@@ -12,19 +12,58 @@ HUD locale per **XFCE con X11, compositing e xfdesktop**, sviluppato su Debian 1
 |:---:|:---:|
 | [![Saturno con HUD su un monitor Full HD](docs/screenshots/singolo.jpg)](docs/screenshots/singolo.jpg) | [<img src="docs/screenshots/verticale.jpg" alt="La Terra con i pannelli disposti in verticale" width="180">](docs/screenshots/verticale.jpg) |
 
-Apri le immagini per vederle alla risoluzione originale. Le schermate provengono dalla modalità di anteprima di ORION in sessioni X11 virtuali. Nome del computer e interfaccia di rete sono anonimizzati.
+Apri le immagini per vederle alla risoluzione originale. Le schermate provengono dalla modalità di anteprima di ORION in sessioni X11 virtuali. Nome del computer e interfaccia di rete sono anonimizzati; gli eventi del radar sono dimostrativi, con indirizzi riservati alla documentazione.
+
+## NetSkyRadar
+
+Sta in basso, tra la scheda astronomica e il calendario; su un monitor singolo sotto il riquadro di rete. Se non c'è spazio non compare. È verde (protetto), giallo (scansione) o rosso (attacco) e annuncia a voce la scansione, l'attacco e il ritorno al verde.
+
+- **Clic su un indirizzo:** tipo di attacco, gravità, dettagli, soluzioni e il comando per bloccarlo. Il radar non blocca nulla da solo.
+- **PULISCI** (con conferma) svuota l'elenco; i registri del sistema restano.
+- **Altoparlante:** accende e spegne le voci.
+
+| Rilevamento | Soglia o fonte |
+|---|---|
+| Scansione di porte (SYN, FIN, NULL, XMAS, UDP) | 12 porte in un minuto (sensore) |
+| Sovraccarico SYN / ping | 200 richieste o 100 ping in 10 secondi (sensore) |
+| Forza bruta sui servizi (SSH, Samba, posta, desktop remoto, database) | 30 connessioni in un minuto (sensore) |
+| Accessi SSH falliti, forza bruta, accesso dopo molti errori o da Internet | registri SSH |
+| Indirizzi bannati, firme di attacco | fail2ban, psad |
+| ARP spoofing | il router cambia scheda di rete |
+| XSS, SQL injection, web shell, file di sistema o segreti, comandi remoti, scanner, forza bruta sul login | registri di Apache o nginx |
+
+**Limiti:** non sostituisce un firewall o un IDS. Il sensore legge solo IPv4. Scansioni molto lente possono sfuggire e un programma che apre moltissime connessioni può sembrare un attacco. I registri non leggibili dall'utente vengono indicati nel radar come «PARZIALE».
+
+Le voci sono state generate con [Kokoro](https://github.com/hexgrad/kokoro) (Apache 2.0).
 
 ## Installazione per utente
 
-Su Debian 12 installare le dipendenze di sistema con APT.
+Serve XFCE su X11. Dopo aver clonato il repository:
 
-    sudo apt install python3-gi python3-gi-cairo python3-cairo python3-pil python3-psutil gir1.2-gtk-3.0 gir1.2-pango-1.0 xfconf xfdesktop4 x11-xserver-utils xdg-user-dirs fonts-noto-core fonts-jetbrains-mono
+    sudo sh scripts/dipendenze.sh
+
+Lo script riconosce la distribuzione.
+
+| Distribuzione | Stato |
+|---|---|
+| Debian 12 | in uso su un computer reale |
+| Arch Linux | prove, anteprima e sensore verificati in un contenitore, non su un desktop reale |
+| Slackware 15.0 | adattamento non ancora verificato; presuppone l'installazione completa con XFCE |
 
 Clonare in una cartella scrivibile, conservando il percorso durante l'uso.
 
     git clone https://github.com/INetSkyDiverI/ORION-Desktop-System.git
     cd ORION-Desktop-System
     bash scripts/install.sh
+
+### Sensore del radar (facoltativo, serve root)
+
+Senza sensore il radar legge solo i registri e non vede le scansioni di porte.
+
+    sudo sh scripts/radar-sensore.sh
+    sudo sh scripts/radar-sensore.sh rimuovi
+
+Il sensore legge le intestazioni dei pacchetti in arrivo, non salva il traffico e non blocca nulla. Con systemd gira con un utente temporaneo e il solo permesso di leggere i pacchetti; su Slackware è avviato da rc.local come root. Per i registri del journal l'utente deve appartenere al gruppo systemd-journal o adm. Su Slackware deve poter leggere /var/log/messages.
 
 Aprire **NetSkyDiver ORION** sulla Scrivania. L'installazione non attiva la rotazione né l'avvio automatico. Il primo avvio salva le impostazioni dello sfondo XFCE della scrivania 0. Se XFCE non ha ancora creato la chiave last-image assegnare prima uno sfondo con le impostazioni della Scrivania. Se serve, abilitare l'esecuzione del collegamento in Thunar.
 
@@ -49,6 +88,8 @@ CPU, RAM, spazio su /, temperature e traffico di rete sono campionati ogni secon
 
     bash tests/session.sh
     /usr/bin/python3 tests/telemetry.py
+    /usr/bin/python3 tests/radar.py
+    /usr/bin/python3 tests/radar_sensor.py
     xvfb-run -a -s '-screen 0 1920x1080x24' /usr/bin/python3 src/main.py --preview
 
 L'anteprima produce Anteprima.png con dati del computer locale. Xvfb richiede i pacchetti xvfb e xauth. Verificare le licenze delle risorse prima di una redistribuzione pubblica.

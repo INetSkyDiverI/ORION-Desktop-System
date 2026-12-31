@@ -22,7 +22,7 @@ link=desktop/'NetSkyDiver ORION.desktop'
 record=Path('backups/launcher.json')
 if link.is_symlink() or (link.exists() and (not record.exists() or link.read_text()!=json.loads(record.read_text())['content'])):
     raise SystemExit('Collegamento preesistente protetto: '+str(link))
-data=entry('NetSkyDiver ORION','theme.sh','planet')
+data=entry('NetSkyDiver ORION','theme.sh','netsky-glass-orion')
 link.write_text(data)
 link.chmod(0o755)
 record.write_text(json.dumps(dict(path=str(link),content=data)))
