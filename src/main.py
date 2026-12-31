@@ -42,12 +42,18 @@ else:
     siren=radar_siren.Siren()
     radar_panel.siren_on=siren.enabled
     threats=threat_monitor.Monitor().start()
+    def where(w):
+        # posizione ricordata: chiederla al server grafico a ogni fotogramma costava metà del lavoro
+        return getattr(w,'origin',None) or w.get_position()
+    def moved(w,event):
+        w.origin,w.extent=w.get_position(),w.get_size()
+        return False
     def render(w,g):
         g.set_operator(cairo.OPERATOR_SOURCE)
         g.set_source_rgba(0,0,0,0)
         g.paint()
         g.set_operator(cairo.OPERATOR_OVER)
-        glass.view['origin']=tuple(w.get_position())
+        glass.view['origin']=tuple(where(w))
         if w.kind==8:
             radar_panel.draw(g,threats.snapshot(),c,w.zoom)
             return True
@@ -64,7 +70,8 @@ else:
                 if (w.is_fullscreen() or w.is_maximized()) and not w.is_minimized() and space and w.is_on_workspace(space)]
     def hidden(window):
         """Vero se una finestra a schermo intero o ingrandita lo copre del tutto."""
-        x,y=window.get_position();w,h=window.get_size()
+        if not covered:return False
+        x,y=where(window);w,h=getattr(window,'extent',None) or window.get_size()
         return any(a<=x and b<=y and x+w<=a+cw and y+h<=b+ch for a,b,cw,ch in covered)
     def tick():
         global data,c
@@ -199,6 +206,7 @@ else:
         w.set_skip_pager_hint(True)
         w.set_keep_below(True)
         w.stick()
+        if not preview:w.connect('configure-event',moved)
         w.connect('draw',render)
         w.realize()
         w.get_window().set_pass_through(i not in (8,9))       # radar e notizie ricevono i clic
@@ -252,7 +260,7 @@ else:
         for window,spot,every,shift in ((windows[3],holo.area(120,130,60),1,0),
                                         (windows[2],holo.area(350,288,68),1,0),
                                         (windows[2],holo.area(70,98,39),2,0),(windows[2],holo.area(466,98,40),2,0),
-                                        (windows[0],clock_panel.DIAL_AREA,2,1),(windows[1],meteo.AREA,1,0)):
+                                        (windows[0],clock_panel.DIAL_AREA,2,1),(windows[1],meteo.AREA,meteo.every(),0)):
             if (beat[0]+shift)%(every*slow)==0 and window.get_visible() and not hidden(window):
                 window.queue_draw_area(*(int(v*zoom) for v in spot))
         GLib.timeout_add(55 if level>=2 else 150,animate)  # a riposo circa 7 volte al secondo, in allarme 18

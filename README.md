@@ -53,7 +53,7 @@ Fondi dei riquadri, faccia dell'orologio e fotogrammi del globo sono preparati u
 
 I fotogrammi sono resi in anticipo con Blender (`scripts/modelli.py`): animarli costa solo una copia. I nomi dei prodotti appartengono ai rispettivi proprietari.
 
-**Leggerezza (0.7.7):** le animazioni ridisegnano solo la loro piccola zona, si fermano sotto le finestre ingrandite o a schermo intero, e in memoria resta solo l'animazione del tempo in corso.
+**Leggerezza (0.7.7):** le animazioni ridisegnano solo la loro piccola zona, si fermano sotto le finestre ingrandite o a schermo intero, e in memoria resta solo l'animazione del tempo in corso. Dalla 0.7.9 la posizione delle finestre viene ricordata invece di essere richiesta al server grafico a ogni fotogramma, e i cieli calmi si aggiornano la metà delle volte.
 
 ## NetSkyRadar
 

@@ -95,11 +95,27 @@ def strip(g,name,width,height):
         _sky[0],_sky[1]=key,surface
     return _sky[1]
 
-def rounded(g,x,y,w,h,r=11):
+def octagon(g,x,y,w,h,inset=0):
+    """La sagoma dei riquadri dell'HUD: angoli tagliati, di più in alto a sinistra e in basso a destra."""
+    points=((0,18),(18,0),(w-12,0),(w,12),(w,h-18),(w-18,h),(12,h),(0,h-12))
+    k=.414
+    move=((1,k),(k,1),(-k,1),(-1,k),(-1,-k),(-k,-1),(k,-1),(1,-k))
     g.new_path()
-    for cx,cy,a in ((x+w-r,y+r,-90),(x+w-r,y+h-r,0),(x+r,y+h-r,90),(x+r,y+r,180)):
-        g.arc(cx,cy,r,math.radians(a),math.radians(a+90))
+    for (px,py),(mx,my) in zip(points,move):g.line_to(x+px+mx*inset,y+py+my*inset)
     g.close_path()
+    return points
+
+def frame_lines(c,w,h):
+    """Alone, doppia linea e punti sugli spigoli, come le cornici degli altri riquadri."""
+    for width,rgba in ((5,(.55,.80,1,.16)),(1.5,(.90,.96,1,.95))):
+        octagon(c,0,0,w,h,1.2);c.set_line_width(width);c.set_source_rgba(*rgba);c.stroke()
+    octagon(c,0,0,w,h,5);c.set_line_width(.8);c.set_source_rgba(.80,.91,1,.42);c.stroke()
+    for px,py in ((w*.34,1.2),(w-1.2,h*.56),(w*.62,h-1.2),(1.2,h*.40)):
+        c.new_path();c.arc(px,py,1.9,0,math.tau);c.set_source_rgb(.95,.98,1);c.fill()
+
+def every():
+    """Ogni quanti battiti cambia il cielo: pioggia e neve a ogni battito, i cieli calmi la metà."""
+    return 1 if feed is not None and feed.data and feed.data['icon'] in (RAIN,STORM,SNOW) else 2
 
 def text(g,x,y,value,size,rgb=(255,255,255),limit=170,right=False):
     layout=PangoCairo.create_layout(g)
@@ -118,21 +134,21 @@ def writing(g):
     if _over[0]!=key:
         surface=g.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,math.ceil(w*scale),math.ceil(h*scale))
         c=cairo.Context(surface);c.scale(scale,scale)
-        rounded(c,0,0,w,h);c.clip()
+        octagon(c,0,0,w,h);c.clip()
         shade=cairo.LinearGradient(0,h*.45,0,h)
         shade.add_color_stop_rgba(0,0,.02,.07,0);shade.add_color_stop_rgba(1,0,.02,.07,.62)
         c.set_source(shade);c.paint()
-        text(c,9,5,feed.where['nome'].upper(),14,limit=150)
+        text(c,15,8,feed.where['nome'].upper(),13,limit=150)
         if d:
-            text(c,9,h-44,f"{d['temp']}°",32)
-            text(c,w-8,h-37,d['words'],13,limit=120,right=True)
-            text(c,w-8,h-20,f"{d['min']}° / {d['max']}°",12,(196,230,255),right=True)
-        else:text(c,9,h-26,'meteo non disponibile' if feed.failed else 'carico il meteo…',13)
+            text(c,14,h-45,f"{d['temp']}°",31)
+            text(c,w-13,h-40,d['words'],13,limit=115,right=True)
+            text(c,w-15,h-23,f"{d['min']}° / {d['max']}°",12,(196,230,255),right=True)
+        else:text(c,15,h-28,'meteo non disponibile' if feed.failed else 'carico il meteo…',13)
         c.reset_clip()
         shine=cairo.LinearGradient(0,0,w*.5,h)
         shine.add_color_stop_rgba(0,1,1,1,.13);shine.add_color_stop_rgba(.45,1,1,1,0)
-        rounded(c,0,0,w,h);c.set_source(shine);c.fill()
-        rounded(c,.7,.7,w-1.4,h-1.4);c.set_source_rgba(.82,.93,1,.62);c.set_line_width(1.4);c.stroke()
+        octagon(c,0,0,w,h);c.set_source(shine);c.fill()
+        frame_lines(c,w,h)
         _over[0],_over[1]=key,surface
     return _over[1]
 
@@ -145,7 +161,7 @@ def animate(g,light):
     if feed.data:
         width,height=max(8,round(w*scale)),max(8,round(h*scale))
         frames=strip(g,scene(feed.data),width,height)
-        g.save();rounded(g,x,y,w,h);g.clip()
+        g.save();octagon(g,x,y,w,h,1.2);g.clip()
         g.translate(x,y);g.scale(w/width,h/height)
-        g.set_source_surface(frames,-(int(time.time()/STEP)%FRAMES)*width,0);g.paint();g.restore()
+        g.set_source_surface(frames,-(int(time.time()/(STEP*every()))%FRAMES)*width,0);g.paint();g.restore()
     g.save();g.translate(x,y);g.scale(1/scale,1/scale);g.set_source_surface(over,0,0);g.paint();g.restore()
