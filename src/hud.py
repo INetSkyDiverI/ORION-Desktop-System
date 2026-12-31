@@ -8,6 +8,7 @@ gi.require_version('PangoCairo','1.0')
 from gi.repository import Pango,PangoCairo
 from calendar_manager import aggiorna
 from network_monitor import history,connection
+import meteo,quadrante
 from system_monitor import host,kernel,distro,model
 ice=(185,209,229)
 ink=(246,249,250)
@@ -223,11 +224,23 @@ def draw(window,g,data,c):
         clock_panel.draw(g,c)
     elif window.kind==1:
         panels(window,g,c,((0,0,820,154,'DESKTOP SYSTEM'),))
-        text(273,15,host,32,mint,515)
-        text(273,62,distro,23,lilac,515)
-        text(273,97,kernel,22,sky,515)
-        line([(250,24),(250,129)],ice,1,.55)
-        wordmark(g)
+        screen=g
+        scale=g.get_matrix().xx
+        light=min(1,c['Luce']/100+.1)
+        key=(scale,c['Luce'],host,distro,kernel,meteo.feed.version if meteo.feed else 0)
+        if getattr(window,'content_key',None)!=key:
+            surface=screen.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,math.ceil(820*scale),math.ceil(154*scale))
+            g=cairo.Context(surface);g.scale(scale,scale)
+            text(268,15,host,30,mint,322)
+            text(268,62,distro,19,lilac,322)
+            text(268,97,kernel,19,sky,322)
+            line([(250,24),(250,129)],ice,1,.55)
+            wordmark(g)
+            meteo.draw(g,light)
+            window.content_key,window.content=key,surface
+            g=screen
+        g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
+        meteo.animate(g,light)
     elif window.kind==2:
         panels(window,g,c,((0,0,384,158,'MEMORIA RAM'),(396,0,384,158,'DISCO   /'),(263,170,517,229,'RETE    /    '+dev)))
         screen=g
@@ -275,7 +288,6 @@ def draw(window,g,data,c):
                 line([(edge,130),(edge+12,130)],ice,3)
             ring(120,130,62,cpu,tone,False)
             holo.halo(g,120,130,60,tone,min(1,c['Luce']/100+.1))
-            holo.halo(g,905,150,70,[(122,255,209),amber,(255,105,92)][min(level,2)],min(1,c['Luce']/100+.1))
             text(38,203,f'{cpu:.0f}%',25,tone)
             text(118,207,degrees(None if temp is None else round(temp,1)),19,peach)
             text(38,229,model.upper(),13,lilac,190)
@@ -287,16 +299,16 @@ def draw(window,g,data,c):
                 tone=core_color(percent,c['warning'][0])
                 line([(342,y+12),(342+1.38*v,y+12)],tone,6)
                 text(493,y,f'{percent}%',16,tone)
-            text(600,47,['OPTIMAL','WARNING','CRITICAL'][level],28,[(140,238,191),amber,(255,105,92)][level])
-            text(600,93,'UPTIME    '+up,19,gold)
-            line([(601,137),(950,137)],ice,1,.5)
-            text(600,152,gpu_name.replace('NVIDIA ',''),22,lilac,232)
-            text(600,185,'GPU    '+degrees(gpu_temp),34,mint)
+            state=['OPTIMAL','WARNING','CRITICAL'][level]
+            text(948-len(state)*11,18,state,18,[(140,238,191),amber,(255,105,92)][level])
+            # due strumenti da cruscotto: temperatura di CPU e GPU
+            light=min(1,c['Luce']/100+.1)
+            quadrante.draw(g,676,148,96,0,temp,' '.join(model.split()[-2:]),light)
+            quadrante.draw(g,878,148,96,1,gpu_temp,gpu_name.replace('NVIDIA','').replace('GeForce','').strip(),light)
+            text(722,232,'UP '+up,12,gold,115)
             window.content_key,window.content=key,surface
             g=screen
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
         light=min(1,c['Luce']/100+.1)
         holo.draw(g,'cpu',120,130,60,light,4+cpu/100*12)
-        warm=50 if temp is None else temp                  # le ventole girano più veloci col caldo
-        holo.draw(g,f'pc{min(level,2)}',905,150,66,light,6+min(10,max(0,warm-40)/4))
     return True

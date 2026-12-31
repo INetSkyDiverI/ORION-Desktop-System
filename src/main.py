@@ -30,14 +30,15 @@ if control:
     center.open_center()
 else:
     windows=[]
-    import threat_monitor,radar_panel,radar_detail,radar_siren,glass,clock_panel,holo,news_panel
+    import threat_monitor,radar_panel,radar_detail,radar_siren,glass,clock_panel,holo,news_panel,meteo
     news=news_panel.Feed().start()
+    weather=meteo.start()
     try:
         gi.require_version('Wnck','3.0')
         from gi.repository import Wnck
         desktop=Wnck.Screen.get_default()
     except (ImportError,ValueError):desktop=None
-    covered=[]                                             # finestre a schermo intero: sotto non si anima
+    covered=[]                                             # finestre a schermo intero o ingrandite: sotto non si anima
     siren=radar_siren.Siren()
     radar_panel.siren_on=siren.enabled
     threats=threat_monitor.Monitor().start()
@@ -60,9 +61,9 @@ else:
         desktop.force_update()
         space=desktop.get_active_workspace()
         return [w.get_geometry() for w in desktop.get_windows()
-                if w.is_fullscreen() and not w.is_minimized() and space and w.is_on_workspace(space)]
+                if (w.is_fullscreen() or w.is_maximized()) and not w.is_minimized() and space and w.is_on_workspace(space)]
     def hidden(window):
-        """Vero se una finestra a schermo intero lo copre del tutto."""
+        """Vero se una finestra a schermo intero o ingrandita lo copre del tutto."""
         x,y=window.get_position();w,h=window.get_size()
         return any(a<=x and b<=y and x+w<=a+cw and y+h<=b+ch for a,b,cw,ch in covered)
     def tick():
@@ -111,7 +112,7 @@ else:
             w.resize(a,b)
             w.move(x,y)
             w.set_visible(c['HUD'] if w.kind!=7 else active and c['Calendario'])
-            if w.kind in (1,7):redraw(w,a,b,time.strftime('%x'))     # nome del sistema e calendario non cambiano
+            if w.kind in (1,7):redraw(w,a,b,time.strftime('%x'),weather.version if w.kind==1 else 0)   # cambiano di rado
             elif w.kind==0 or ticks[0]%2==0 or not hasattr(w,'layer'):       # misure ogni 2 secondi
                 w.data=data
                 w.queue_draw()
@@ -251,11 +252,10 @@ else:
         for window,spot,every,shift in ((windows[3],holo.area(120,130,60),1,0),
                                         (windows[2],holo.area(350,288,68),1,0),
                                         (windows[2],holo.area(70,98,39),2,0),(windows[2],holo.area(466,98,40),2,0),
-                                        (windows[3],holo.area(905,150,66),2,1),
-                                        (windows[0],clock_panel.DIAL_AREA,2,1)):
+                                        (windows[0],clock_panel.DIAL_AREA,2,1),(windows[1],holo.area(652,78,38),1,0)):
             if (beat[0]+shift)%(every*slow)==0 and window.get_visible() and not hidden(window):
                 window.queue_draw_area(*(int(v*zoom) for v in spot))
-        GLib.timeout_add(55 if level>=2 else 125,animate)  # a riposo 8 volte al secondo, in allarme 18
+        GLib.timeout_add(55 if level>=2 else 150,animate)  # a riposo circa 7 volte al secondo, in allarme 18
         return False
     animate()
     if preview:
