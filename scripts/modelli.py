@@ -341,7 +341,59 @@ def net():
                     pt.co=(*at(min(1,pos*.93+j*.018)),1)
     return step,288
 
-ALL={'rete':net,'terra':earth,'cpu':cpu,'ram':ram,'disco':disk,'cpu-phenom-ii':phenom}
+# ------------------------------------------------------------------ adattatore Wi-Fi con due antenne
+def wifi():
+    shell=mat('shell',(.030,.034,.044),.7,.30);metal=mat('metal',(.62,.64,.68),1,.28)
+    rubber=mat('rubber',(.012,.013,.016),.1,.55);gold=mat('gold',(1.0,.66,.22),1,.25)
+    box(1.55,.80,.34,0,0,-.80,shell,None,.07,cut=.10)      # corpo
+    box(1.25,.50,.035,0,0,-.46,metal,None,.012,cut=.06)
+    text('NetSkyDiver  Wi-Fi',.12,(0,-.02,-.42),mat('ink',(.02,.03,.05),.5,.5),None)
+    def led(name,color,x):
+        m=mat(name,(.02,.02,.02),0,.3,color,0);box(.13,.03,.07,x,-.405,-.66,m,None,.01);return m
+    leds=[led('a',(.1,1,.3),-.34),led('b',(.1,.65,1),0),led('c',(1,.55,.05),.34)]
+    tips=[]
+    for side in (-1,1):                                    # antenne orientate a V
+        base=Vector((side*.62,.22,-.52));tip=base+Vector((side*.30,0,1.02))
+        cyl(.085,.12,base.x,base.y,-.56,gold,None,.01,20)
+        axis=(tip-base).normalized()
+        for a,b,radius,m in ((0.04,.22,.050,metal),(.20,1.0,.078,rubber)):
+            c=bpy.data.curves.new('ant','CURVE');c.dimensions='3D';c.bevel_depth=radius;c.bevel_resolution=5;c.use_fill_caps=True
+            sp=c.splines.new('POLY');sp.points.add(1)
+            sp.points[0].co=(*(base+(tip-base)*a),1);sp.points[1].co=(*(base+(tip-base)*b),1)
+            c.materials.append(m);link(bpy.data.objects.new('ant',c))
+        tips.append(tip)
+    def wave_material(i):                                  # onda radio: luce che svanisce allargandosi
+        m=bpy.data.materials.new(f'w{i}');m.use_nodes=True;t=m.node_tree;n=t.nodes;n.clear()
+        out=n.new('ShaderNodeOutputMaterial');e=n.new('ShaderNodeEmission');e.inputs['Color'].default_value=(.08,.72,1,1);e.inputs['Strength'].default_value=2.2
+        clear=n.new('ShaderNodeBsdfTransparent');mix=n.new('ShaderNodeMixShader')
+        t.links.new(clear.outputs[0],mix.inputs[1]);t.links.new(e.outputs[0],mix.inputs[2]);t.links.new(mix.outputs[0],out.inputs['Surface'])
+        return m,mix
+    waves=[]
+    for j,tip in enumerate(tips):
+        for i in range(3):
+            m,mix=wave_material(j*3+i)
+            c=bpy.data.curves.new('wave','CURVE');c.dimensions='3D';c.bevel_depth=.022;c.bevel_resolution=3
+            sp=c.splines.new('POLY');sp.points.add(48)
+            for k,pt in enumerate(sp.points):
+                a=k/48*math.tau;pt.co=(math.cos(a),math.sin(a),0,1)
+            c.materials.append(m);o=link(bpy.data.objects.new('wave',c));waves.append((o,c,mix,tip,i,j))
+    lights((.3,.7,1))
+    target=Vector((0,0,-.10));direction=Vector((-.22,-1,.46)).normalized()
+    cam=bpy.data.cameras.new('c');cam.lens=85;o=link(bpy.data.objects.new('c',cam));bpy.context.scene.camera=o
+    o.location=target+direction*(2.75*85/36);o.rotation_euler=direction.to_track_quat('Z','Y').to_euler()
+    def power(m,value):next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Emission Strength'].default_value=value
+    def step(k):
+        t=k/FRAMES
+        power(leds[0],3.0);power(leds[1],3.0 if (k//6)%2==0 else .8);power(leds[2],3.6 if (k*7919)%11<6 else .05)
+        for o,c,mix,tip,i,j in waves:
+            grow=(t*2+i/3+j*.16)%1
+            radius=.10+.52*grow
+            o.location=(tip.x,tip.y,tip.z-.04);o.scale=(radius,radius,radius)
+            c.bevel_depth=.022/radius                      # spessore costante mentre si allarga
+            mix.inputs['Fac'].default_value=(1-grow)**1.3
+    return step,288
+
+ALL={'wifi':wifi,'rete':net,'terra':earth,'cpu':cpu,'ram':ram,'disco':disk,'cpu-phenom-ii':phenom}
 for name,build in ((n,ALL[n]) for n in (os.environ.get('SOLO') or ','.join(ALL)).split(',')):
     scene=reset();step,size,*count=build();count=count[0] if count else FRAMES
     scene.render.resolution_x=scene.render.resolution_y=size

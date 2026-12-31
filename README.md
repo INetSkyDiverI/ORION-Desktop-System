@@ -46,7 +46,7 @@ Fondi dei riquadri, faccia dell'orologio e fotogrammi del globo sono preparati u
 
 - **Ora locale:** la Terra che gira, con continenti dalle immagini NASA *Blue Marble* (pubblico dominio), nuvole e atmosfera.
 - **CPU, RAM e disco:** processore, banco di memoria con luci RGB e hard disk aperto, modellati in 3D. Il processore gira più veloce sotto carico; su un Phenom II compare il chip AM3 vero, con i suoi 938 piedini.
-- **Rete:** una porta Ethernet con il cavo inserito; i LED lampeggiano e gli impulsi lungo il cavo corrono più veloci quando c'è traffico.
+- **Rete:** l'HUD riconosce il collegamento. Con il cavo mostra una porta Ethernet (con la velocità del collegamento), con il Wi-Fi un adattatore a due antenne che emette onde radio (con la qualità del segnale). LED, impulsi e onde accelerano con il traffico.
 - **Notizie ANSA:** tra il riquadro della rete e il calendario, gli ultimi cinque titoli del feed RSS pubblico (per uso personale), riletto ogni 10 minuti. Un clic apre l'articolo nel browser. È l'unico collegamento a Internet fatto dall'HUD.
 
 I fotogrammi sono resi in anticipo con Blender (`scripts/modelli.py`): animarli costa solo una copia. I nomi dei prodotti appartengono ai rispettivi proprietari.

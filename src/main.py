@@ -248,7 +248,7 @@ else:
         zoom=c['Scala']/100
         slow=2 if level>=2 else 1
         for window,spot,every in ((windows[3],holo.area(120,130,60),slow),
-                                  (windows[2],holo.area(70,98,39),slow),(windows[2],holo.area(350,292,72),slow),(windows[2],holo.area(466,98,40),slow),
+                                  (windows[2],holo.area(70,98,39),slow),(windows[2],holo.area(350,288,68),slow),(windows[2],holo.area(466,98,40),slow),
                                   (windows[0],clock_panel.DIAL_AREA,2*slow)):
             if beat[0]%every==0 and window.get_visible() and not hidden(window):
                 window.queue_draw_area(*(int(v*zoom) for v in spot))

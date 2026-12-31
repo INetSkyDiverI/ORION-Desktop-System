@@ -7,7 +7,7 @@ gi.require_version('Pango','1.0')
 gi.require_version('PangoCairo','1.0')
 from gi.repository import Pango,PangoCairo
 from calendar_manager import aggiorna
-from network_monitor import history
+from network_monitor import history,connection
 from system_monitor import host,kernel,distro,model
 ice=(185,209,229)
 ink=(246,249,250)
@@ -255,7 +255,9 @@ def draw(window,g,data,c):
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
         light=min(1,c['Luce']/100+.1)
         traffic=sum(h[-1] for h in history if h)           # KB/s: più passa roba, più corrono impulsi e LED
-        holo.draw(g,'net',350,292,72,mint,light,3+min(13,math.log10(1+traffic)*4))
+        kind,label=connection(dev)                         # porta Ethernet oppure antenne Wi-Fi
+        holo.draw(g,kind,350,288,68,mint,light,0 if label=='NESSUNA RETE' else 3+min(13,math.log10(1+traffic)*4))
+        text(350-len(label)*4.2,361,label,14,mint)
         holo.draw(g,'ram',70,98,39,mint,light,8)
         holo.draw(g,'disk',466,98,40,peach,light,8)
     else:

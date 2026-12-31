@@ -7,7 +7,7 @@ from system_monitor import model
 
 FRAMES=48
 FOLDER=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'assets','models')
-FILES={'cpu':'cpu.png','ram':'ram.png','disk':'disco.png','earth':'terra.png','net':'rete.png'}
+FILES={'cpu':'cpu.png','ram':'ram.png','disk':'disco.png','earth':'terra.png','net':'rete.png','wifi':'wifi.png'}
 if 'Phenom' in model and os.path.exists(os.path.join(FOLDER,'cpu-phenom-ii.png')):
     FILES['cpu']='cpu-phenom-ii.png'                       # il processore vero di questo computer
 _strips={}
