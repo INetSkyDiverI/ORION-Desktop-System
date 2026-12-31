@@ -236,7 +236,6 @@ def draw(window,g,data,c):
             text(268,97,kernel,19,sky,322)
             line([(250,24),(250,129)],ice,1,.55)
             wordmark(g)
-            meteo.draw(g,light)
             window.content_key,window.content=key,surface
             g=screen
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
@@ -305,7 +304,7 @@ def draw(window,g,data,c):
             light=min(1,c['Luce']/100+.1)
             quadrante.draw(g,676,148,96,0,temp,' '.join(model.split()[-2:]),light)
             quadrante.draw(g,878,148,96,1,gpu_temp,gpu_name.replace('NVIDIA','').replace('GeForce','').strip(),light)
-            text(722,232,'UP '+up,12,gold,115)
+            text(777-len('UPTIME '+up)*3.6,234,'UPTIME '+up,12,gold,150)   # al centro tra i due quadranti
             window.content_key,window.content=key,surface
             g=screen
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()

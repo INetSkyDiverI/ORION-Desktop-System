@@ -3,16 +3,16 @@
 La località si sceglie in ~/.config/orion-meteo.json, per esempio {"nome":"Roma","lat":41.89,"lon":12.48}."""
 import json,math,os,threading,time,urllib.parse,urllib.request
 import cairo,gi
+gi.require_version('Gdk','3.0')
 gi.require_version('Pango','1.0')
 gi.require_version('PangoCairo','1.0')
-from gi.repository import Pango,PangoCairo
-import holo
+from gi.repository import Gdk,GdkPixbuf,Pango,PangoCairo
 
 URL='https://api.open-meteo.com/v1/forecast'
 PLACE={'nome':'Roma','lat':41.89,'lon':12.48}
 CONFIG=os.path.expanduser('~/.config/orion-meteo.json')
 EVERY=900
-SUN,MOON,FAIR_DAY,FAIR_NIGHT,CLOUD,RAIN,STORM,SNOW,FOG=range(9)      # ordine delle icone in meteo.png
+SUN,MOON,FAIR_DAY,FAIR_NIGHT,CLOUD,RAIN,STORM,SNOW,FOG=range(9)      # tipi di tempo
 
 def place(path=CONFIG):
     try:
@@ -23,7 +23,7 @@ def place(path=CONFIG):
     return dict(PLACE)
 
 def describe(code,day):
-    """(icona, descrizione) dal codice del tempo WMO."""
+    """(tipo, descrizione) dal codice del tempo WMO."""
     if code in (0,1):return (SUN if day else MOON),('Sereno' if code==0 else 'Quasi sereno')
     if code==2:return (FAIR_DAY if day else FAIR_NIGHT),'Poco nuvoloso'
     if code==3:return CLOUD,'Coperto'
@@ -39,7 +39,7 @@ def parse(data):
     if len(data)>100_000:raise ValueError('risposta troppo grande')
     d=json.loads(data);now=d['current'];day=d['daily']
     icon,words=describe(int(now['weather_code']),bool(now['is_day']))
-    return {'temp':round(float(now['temperature_2m'])),'icon':icon,'words':words,
+    return {'temp':round(float(now['temperature_2m'])),'icon':icon,'words':words,'day':bool(now['is_day']),
             'min':round(float(day['temperature_2m_min'][0])),'max':round(float(day['temperature_2m_max'][0]))}
 
 class Feed:
@@ -75,27 +75,77 @@ def start():
     feed=Feed().start()
     return feed
 
-def text(g,x,y,value,size,rgb,limit):
+SKIES=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'assets','models')
+NAMES={SUN:'sereno',MOON:'sereno',FAIR_DAY:'variabile',FAIR_NIGHT:'variabile',CLOUD:'coperto',RAIN:'pioggia',STORM:'temporale',SNOW:'neve',FOG:'nebbia'}
+FRAMES,STEP=72,.15                                         # 72 fotogrammi, uno ogni 150 millisecondi
+BOX=(602,20,194,116)                                       # la finestra sul cielo, nel riquadro 820×154
+AREA=(601,19,196,118)                                      # la zona da ridisegnare
+_sky=[None,None]                                           # (nome, grandezza), striscia: in memoria solo il cielo di adesso
+_over=[None,None]
+
+def scene(d):return NAMES[d['icon']]+('' if d['day'] else '-n')
+
+def strip(g,name,width,height):
+    key=(name,width,height)
+    if _sky[0]!=key:
+        pixbuf=GdkPixbuf.Pixbuf.new_from_file(os.path.join(SKIES,f'cielo-{name}.jpg'))
+        pixbuf=pixbuf.scale_simple(width*FRAMES,height,GdkPixbuf.InterpType.BILINEAR)
+        surface=g.get_target().create_similar(cairo.CONTENT_COLOR,width*FRAMES,height)
+        c=cairo.Context(surface);Gdk.cairo_set_source_pixbuf(c,pixbuf,0,0);c.paint()
+        _sky[0],_sky[1]=key,surface
+    return _sky[1]
+
+def rounded(g,x,y,w,h,r=11):
+    g.new_path()
+    for cx,cy,a in ((x+w-r,y+r,-90),(x+w-r,y+h-r,0),(x+r,y+h-r,90),(x+r,y+r,180)):
+        g.arc(cx,cy,r,math.radians(a),math.radians(a+90))
+    g.close_path()
+
+def text(g,x,y,value,size,rgb=(255,255,255),limit=170,right=False):
     layout=PangoCairo.create_layout(g)
     desc=Pango.FontDescription('Noto Sans Display Semi-Condensed Bold');desc.set_absolute_size(size*Pango.SCALE)
     layout.set_font_description(desc);layout.set_text(value,-1)
-    layout.set_width(limit*Pango.SCALE);layout.set_ellipsize(Pango.EllipsizeMode.END)
-    g.set_source_rgb(*(v/255 for v in rgb));g.move_to(x,y);PangoCairo.show_layout(g,layout)
+    layout.set_width(int(limit*Pango.SCALE));layout.set_ellipsize(Pango.EllipsizeMode.END)
+    if right:x-=layout.get_pixel_size()[0]
+    for dx,dy,colour,alpha in ((1,1.4,(0,6,18),.75),(0,0,rgb,1)):      # ombra: si legge su ogni cielo
+        g.set_source_rgba(*(v/255 for v in colour),alpha);g.move_to(x+dx,y+dy);PangoCairo.show_layout(g,layout)
 
-def draw(g,light):
-    """A destra, dentro il riquadro 820×154."""
-    if feed is None:return
-    mint,sky,white,soft=(140,238,191),(135,198,255),(246,249,250),(150,184,212)
-    g.set_source_rgba(.86,.95,1,.4);g.set_line_width(1);g.move_to(598,24);g.line_to(598,129);g.stroke()
-    text(g,614,20,feed.where['nome'].upper(),18,sky,180)
-    d=feed.data
-    if d is None:
-        text(g,614,70,'meteo non disponibile' if feed.failed else 'carico il meteo…',15,soft,190)
-        return
-    text(g,702,45,f"{d['temp']}°",40,white,100)
-    text(g,614,113,f"{d['words']}  ·  {d['min']}° / {d['max']}°",15,mint if not feed.failed else soft,192)
+def writing(g):
+    """Scritte, ombra in basso, bordo e riflesso: si rifanno solo quando cambiano i dati."""
+    scale=g.get_matrix().xx
+    x,y,w,h=BOX;d=feed.data
+    key=(feed.version,scale)
+    if _over[0]!=key:
+        surface=g.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,math.ceil(w*scale),math.ceil(h*scale))
+        c=cairo.Context(surface);c.scale(scale,scale)
+        rounded(c,0,0,w,h);c.clip()
+        shade=cairo.LinearGradient(0,h*.45,0,h)
+        shade.add_color_stop_rgba(0,0,.02,.07,0);shade.add_color_stop_rgba(1,0,.02,.07,.62)
+        c.set_source(shade);c.paint()
+        text(c,9,5,feed.where['nome'].upper(),14,limit=150)
+        if d:
+            text(c,9,h-44,f"{d['temp']}°",32)
+            text(c,w-8,h-37,d['words'],13,limit=120,right=True)
+            text(c,w-8,h-20,f"{d['min']}° / {d['max']}°",12,(196,230,255),right=True)
+        else:text(c,9,h-26,'meteo non disponibile' if feed.failed else 'carico il meteo…',13)
+        c.reset_clip()
+        shine=cairo.LinearGradient(0,0,w*.5,h)
+        shine.add_color_stop_rgba(0,1,1,1,.13);shine.add_color_stop_rgba(.45,1,1,1,0)
+        rounded(c,0,0,w,h);c.set_source(shine);c.fill()
+        rounded(c,.7,.7,w-1.4,h-1.4);c.set_source_rgba(.82,.93,1,.62);c.set_line_width(1.4);c.stroke()
+        _over[0],_over[1]=key,surface
+    return _over[1]
 
 def animate(g,light):
-    """L'icona del tempo in movimento: un giro di 24 fotogrammi in 3 secondi."""
-    if feed is not None and feed.data is not None:
-        holo.draw(g,f"meteo{feed.data['icon']}",652,78,38,light,16)
+    """Il cielo in movimento con sopra località e temperatura."""
+    if feed is None:return
+    scale=g.get_matrix().xx
+    x,y,w,h=BOX
+    over=writing(g)
+    if feed.data:
+        width,height=max(8,round(w*scale)),max(8,round(h*scale))
+        frames=strip(g,scene(feed.data),width,height)
+        g.save();rounded(g,x,y,w,h);g.clip()
+        g.translate(x,y);g.scale(w/width,h/height)
+        g.set_source_surface(frames,-(int(time.time()/STEP)%FRAMES)*width,0);g.paint();g.restore()
+    g.save();g.translate(x,y);g.scale(1/scale,1/scale);g.set_source_surface(over,0,0);g.paint();g.restore()

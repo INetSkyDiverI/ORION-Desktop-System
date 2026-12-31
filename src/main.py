@@ -252,7 +252,7 @@ else:
         for window,spot,every,shift in ((windows[3],holo.area(120,130,60),1,0),
                                         (windows[2],holo.area(350,288,68),1,0),
                                         (windows[2],holo.area(70,98,39),2,0),(windows[2],holo.area(466,98,40),2,0),
-                                        (windows[0],clock_panel.DIAL_AREA,2,1),(windows[1],holo.area(652,78,38),1,0)):
+                                        (windows[0],clock_panel.DIAL_AREA,2,1),(windows[1],meteo.AREA,1,0)):
             if (beat[0]+shift)%(every*slow)==0 and window.get_visible() and not hidden(window):
                 window.queue_draw_area(*(int(v*zoom) for v in spot))
         GLib.timeout_add(55 if level>=2 else 150,animate)  # a riposo circa 7 volte al secondo, in allarme 18

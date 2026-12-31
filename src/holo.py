@@ -7,7 +7,7 @@ from system_monitor import model
 
 FRAMES=48
 FOLDER=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'assets','models')
-FILES={'cpu':'cpu.png','ram':'ram.png','disk':'disco.png','earth':'terra.png','net':'rete.png','quadranti':'quadranti.png','meteo0':'meteo0.png','meteo1':'meteo1.png','meteo2':'meteo2.png','meteo3':'meteo3.png','meteo4':'meteo4.png','meteo5':'meteo5.png','meteo6':'meteo6.png','meteo7':'meteo7.png','meteo8':'meteo8.png','wifi':'wifi.png'}
+FILES={'cpu':'cpu.png','ram':'ram.png','disk':'disco.png','earth':'terra.png','net':'rete.png','quadranti':'quadranti.png','wifi':'wifi.png'}
 if 'Phenom' in model and os.path.exists(os.path.join(FOLDER,'cpu-phenom-ii.png')):
     FILES['cpu']='cpu-phenom-ii.png'                       # il processore vero di questo computer
 _strips={}
@@ -52,6 +52,4 @@ def draw(g,kind,cx,cy,r,light,speed):
     last,phase=_motion.get(kind,(now,0.0))
     phase=(phase+min(.5,max(0,now-last))*speed)%FRAMES
     _motion[kind]=(now,phase)
-    if kind.startswith('meteo'):                           # in memoria solo il tempo di adesso
-        for other in [k for k in _strips if k.startswith('meteo') and k!=kind]:del _strips[other]
     blit(g,kind,cx,cy,r,phase/FRAMES,light)
