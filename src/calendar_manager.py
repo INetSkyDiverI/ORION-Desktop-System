@@ -1,5 +1,6 @@
 import sys,datetime
 from PIL import Image,ImageOps,ImageFilter
+if not hasattr(Image,'Resampling'):Image.Resampling=Image                 # Pillow < 9.1 (Slackware 15)
 sys.path.insert(0,'calendar')
 import aggiorna
 

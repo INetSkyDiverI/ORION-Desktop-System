@@ -37,6 +37,7 @@ def core_color(percent,warning):
 @lru_cache(maxsize=14)
 def thumbnail(path):
     from PIL import Image
+    if not hasattr(Image,'Resampling'):Image.Resampling=Image                 # Pillow < 9.1 (Slackware 15)
     # Campo quadrato centrato sul corpo celeste, più ampio per gli anelli.
     field={7:1.55,10:1.95,11:1.38,12:1.3,13:2.05,14:1.4}.get(int(path.name[:2]),1.06)
     with Image.open(path) as source:

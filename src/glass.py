@@ -3,6 +3,7 @@ import glob,os
 from functools import lru_cache
 import cairo
 from PIL import Image,ImageEnhance,ImageFilter
+if not hasattr(Image,'Resampling'):Image.Resampling=Image                 # Pillow < 9.1 (Slackware 15)
 
 FOLDER=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'assets','graphics')
 view={'sources':[],'origin':(0,0)}                         # sfondi (file, x, y) e posizione della finestra

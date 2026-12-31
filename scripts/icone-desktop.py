@@ -3,6 +3,7 @@
 import math,random,sys
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFilter,ImageChops,ImageEnhance,ImageFont
+if not hasattr(Image,'Resampling'):Image.Resampling=Image                 # Pillow < 9.1 (Slackware 15)
 
 OUT=Path(sys.argv[1] if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'assets'/'icons'/'desktop');OUT.mkdir(parents=True,exist_ok=True)
 S=256;K=4                                   # misura finale e sovracampionamento

@@ -9,6 +9,7 @@ import argparse
 import random
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+if not hasattr(Image,'Resampling'):Image.Resampling=Image                 # Pillow < 9.1 (Slackware 15)
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / 'originali'

@@ -106,7 +106,7 @@ Lo script riconosce la distribuzione.
 |---|---|
 | Debian 12 | in uso su un computer reale |
 | Arch Linux | prove, anteprima e sensore verificati in un contenitore, non su un desktop reale |
-| Slackware 15.0 | in prova in un contenitore; non ancora verificato |
+| Slackware 15.0 | provato in un contenitore: dipendenze, prove automatiche, anteprima e sensore; non ancora su un desktop vero |
 
 Clonare in una cartella scrivibile, conservando il percorso durante l'uso.
 
