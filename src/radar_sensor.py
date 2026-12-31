@@ -7,6 +7,9 @@ import os,shutil,socket,struct,subprocess,sys,time
 from collections import defaultdict,deque
 
 PORTS,SECONDS,REPEAT=12,60,120
+# connessioni in un minuto per parlare di forza bruta. nmap con -sV, -sC o -A ne apre decine sulla stessa
+# porta: chi sta scansionando deve superare una soglia molto più alta.
+BRUTE,BRUTE_SCANNING,SCAN_MEMORY=60,200,180
 
 def probe(packet,mine):
     """(sorgente, porta, tipo) se il pacchetto IPv4 bussa a una porta di questo computer."""
@@ -46,12 +49,12 @@ class Rate:
             self.told[kind,src,port]=now
             return f'ALERT {kind} {src} {len(q)} {port}'
 
-def floods(rate,now,packet,hit,mine):
+def floods(rate,now,packet,hit,mine,scanning=False):
     lines=[]
     if hit and hit[2]=='SYN':
         src,port,_=hit
         lines.append(rate.feed(now,'FLOOD',src,port,200,10))
-        if port in LOGIN:lines.append(rate.feed(now,'BRUTE',src,port,30,60))
+        if port in LOGIN:lines.append(rate.feed(now,'BRUTE',src,port,BRUTE_SCANNING if scanning else BRUTE,60))
     ping=echo(packet,mine)
     if ping:lines.append(rate.feed(now,'PING',ping,0,100,10))
     return [l for l in lines if l]
@@ -60,11 +63,15 @@ class Detector:
     def __init__(self):
         self.seen=defaultdict(deque)
         self.told={}
+        self.scans={}                       # sorgente -> ultima volta che stava scansionando
+    def scanning(self,now,src):
+        return now-self.scans.get(src,-1e9)<=SCAN_MEMORY
     def feed(self,now,src,port,kind):
         q=self.seen[src,kind]
         q.append((now,port))
         while q and now-q[0][0]>SECONDS:q.popleft()
         count=len({p for _,p in q})
+        if count>=PORTS:self.scans[src]=now
         if count>=PORTS and now-self.told.get((src,kind),-1e9)>=REPEAT:
             self.told[src,kind]=now
             return f'SCAN {kind} {src} {count}'
@@ -93,11 +100,12 @@ def main():
         if now-checked>300:
             mine,checked=addresses(),now
             if len(detector.seen)>5000:detector.seen.clear()
+            if len(detector.scans)>5000:detector.scans.clear()
             if len(rate.seen)>5000:rate.seen.clear()
         hit=probe(packet,mine)
-        for line in floods(rate,now,packet,hit,mine):say(line)
-        if hit:
+        if hit:                                  # prima la scansione: serve a giudicare le raffiche
             line=detector.feed(now,*hit)
             if line:say(line)
+        for line in floods(rate,now,packet,hit,mine,bool(hit) and detector.scanning(now,hit[0])):say(line)
 
 if __name__=='__main__':main()

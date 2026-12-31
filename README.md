@@ -59,13 +59,17 @@ Sta in basso, tra la scheda astronomica e il calendario; su un monitor singolo s
 | Ricerca di phpMyAdmin e pannelli di amministrazione | | registri web | giallo |
 | Ricerca di file segreti (`.env`, `.git`, `wp-config`, `id_rsa`) | | registri web | giallo |
 
+### Scansione o attacco?
+
+Dalla 0.5.1 ciò che nmap provoca resta una **scansione** (giallo): le connessioni ripetute di `-sV`, `-sC` e `-A`, le richieste e gli errori 404 dei suoi script web, le firme di scansione e le «communication attempt» di `psad`. Password sbagliate, SQL injection, XSS e le altre richieste di attacco restano **attacchi** (rosso), anche dallo stesso indirizzo che sta scansionando.
+
 ### Attacchi riconosciuti
 
 | Attacco | Soglia o fonte | Allarme |
 |---|---|---|
 | SYN flood (DoS) | 200 richieste in 10 secondi (sensore) | rosso |
 | Ping flood | 100 ping in 10 secondi (sensore) | rosso |
-| Forza bruta sui servizi: FTP, SSH, Telnet, SMTP, Samba, MySQL, PostgreSQL, RDP, VNC, porta 8443 | 30 connessioni in un minuto (sensore) | rosso |
+| Forza bruta sui servizi: FTP, SSH, Telnet, SMTP, Samba, MySQL, PostgreSQL, RDP, VNC, porta 8443 | 60 connessioni in un minuto, 200 se lo stesso indirizzo sta scansionando (sensore) | rosso |
 | Forza bruta SSH | 5 password sbagliate in 10 minuti | rosso |
 | Intrusione SSH dopo molti errori | registri SSH | rosso |
 | Accesso SSH riuscito da Internet | registri SSH | giallo |

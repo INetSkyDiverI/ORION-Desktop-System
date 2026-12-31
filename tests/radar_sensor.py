@@ -18,9 +18,20 @@ def flood(port,n,step):
         p=pkt('10.0.0.9','10.0.0.2',port); out+=s.floods(r,i*step,p,s.probe(p,me),me)
     return out
 assert flood(80,250,.01)==['ALERT FLOOD 10.0.0.9 200 80']
-assert flood(445,35,1)==['ALERT BRUTE 10.0.0.9 30 445']
-assert flood(80,100,1)==[] and flood(445,29,1)==[]
+assert flood(445,70,.5)==['ALERT BRUTE 10.0.0.9 60 445']
+assert flood(80,100,1)==[] and flood(445,59,.5)==[]
 ping=bytes([0x45,0,0,28,0,0,0x40,0,64,1,0,0])+socket.inet_aton('10.0.0.9')+socket.inet_aton('10.0.0.2')+bytes([8,0,0,0,0,0,0,0])
 r.__init__(); out=[l for i in range(120) for l in s.floods(r,i*.01,ping,s.probe(ping,me),me)]
 assert out==['ALERT PING 10.0.0.9 100 0'],out
 print('sovraccarico e forza bruta: prove superate')
+def replay(ports,extra=0,port=445):
+    """scansione delle porte date, poi tante connessioni ripetute sulla stessa porta (nmap -sV/-sC)"""
+    d,r,out,t=s.Detector(),s.Rate(),[],0
+    for i,p in enumerate(list(ports)+[port]*extra):
+        t+=.05 if i<len(ports) else .2; x=pkt('10.0.0.9','10.0.0.2',p); hit=s.probe(x,me)
+        line=d.feed(t,*hit); out+=[line] if line else []
+        out+=s.floods(r,t,x,hit,me,d.scanning(t,hit[0]))
+    return out
+assert replay(range(1,1001),150)==['SCAN SYN 10.0.0.9 12']                       # nessun falso attacco
+assert replay(range(1,30),250)==['SCAN SYN 10.0.0.9 12','ALERT BRUTE 10.0.0.9 200 445']   # forza bruta vera dopo la scansione
+print('scansione distinta dalla forza bruta: prove superate')

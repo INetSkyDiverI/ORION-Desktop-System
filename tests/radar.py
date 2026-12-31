@@ -65,7 +65,7 @@ print('sirena: prove superate')
 # senza journal (Slackware): tutto arriva da file
 t.HAS_JOURNAL=False
 t.FILES={k:f'{d}/s-{k}.log' for k in ('ssh','sensore')}
-sys_time=time.strftime('%b %e %H:%M:%S')
+sys_time='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[time.localtime().tm_mon-1]+time.strftime(' %e %H:%M:%S')   # come syslog: mese in inglese
 open(t.FILES['ssh'],'w').write(f'{sys_time} h sshd[1]: Failed password for root from 203.0.113.60 port 5 ssh2\n'*5)
 open(t.FILES['sensore'],'w').write(f'{time.time():.1f} h orion-radar: SCAN SYN 203.0.113.61 12\n{time.time():.1f} h orion-radar: ALERT BRUTE 203.0.113.62 30 22\n')
 t.CLEARED=d+'/z/pulito.json'; t.GATEWAY=d+'/z/router.json'
@@ -86,3 +86,20 @@ m.add(time.time()+1,'Forza bruta SSH','203.0.113.70',3); assert m.snapshot()['le
 sir=radar_siren.Siren(d+'/s'); sir.enabled=True; sir.alarm=True; said=[]; sir.play=said.append
 sir.check({'paused':True,'events':[],'level':0}); assert not said and not sir.alarm
 print('pausa: prove superate')
+t.HAS_JOURNAL=True; t.FILES={'web':d+'/q.log','psad':d+'/q2.log'}
+t.CLEARED=d+'/q/pulito.json'; t.PAUSED=d+'/q/pausa.json'; t.GATEWAY=d+'/q/router.json'
+hit=lambda req,code=404,agent='x':f'203.0.113.80 - - [{web}] "{req} HTTP/1.1" {code} 1 "-" "{agent}"'
+open(t.FILES['web'],'w').write('\n'.join([hit(f'GET /p{i}') for i in range(40)]+[hit('GET /.git/HEAD'),hit('GET /phpmyadmin/'),
+    hit('GET /x/../../etc/passwd',404,'Mozilla/5.0 (compatible; Nmap Scripting Engine)'),hit('GET /?id=1+union+select+1')])+'\n')
+m=t.Monitor(); m.router=lambda:(None,None)
+m.journal=lambda name,a:{'sensore':[f'{time.time()} h orion-radar[1]: SCAN SYN 203.0.113.80 12'],
+    'psad':[f'{time.time()} h psad[1]: src: {ip} signature match: "{sig}"' for ip,sig in (('203.0.113.81','ET SCAN NMAP -sS window 1024'),
+        ('203.0.113.80','P2P napster communication attempt'),('203.0.113.82','MISC MS Terminal Server communication attempt'))]}.get(name,[])
+m.poll()
+got=sorted((e[3],e[2],e[4]) for e in m.events); print(got)
+if len(got)<3: print('DBG', repr(open(t.FILES['web']).read()[-400:]), t.WEB[0][1].pattern, m.scanners)
+assert [g for g in got if g[0]=='203.0.113.80' and g[2]==3]==[('203.0.113.80','SQL injection',3)]     # resta solo l'attacco vero
+assert len([g for g in got if g[0]=='203.0.113.80'])==2                                             # una scansione + un attacco
+assert [g[2] for g in got if g[0]=='203.0.113.81']==[2]
+assert [g[2] for g in got if g[0]=='203.0.113.82']==[1]
+print('scansione distinta dagli attacchi: prove superate')

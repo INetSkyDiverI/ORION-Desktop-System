@@ -50,6 +50,15 @@ def several_ports(line):
     packets=sum(int(n) for n in re.findall(r'(?:tcp|udp) pkts: (\d+)',line))
     return bool(ports) and int(ports[2])-int(ports[1])>=11 and packets>=12
 
+MONTHS={m:f'{i:02d}' for i,m in enumerate('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(),1)}
+
+def numbered(text):
+    """I registri scrivono i mesi in inglese: li trasformo in numeri, qualunque sia la lingua del sistema."""
+    return re.sub(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b',lambda m:MONTHS[m[1]],text,count=1)
+
+def is_scan(kind):
+    return 'nmap' in kind.lower() or 'porte' in kind
+
 def own_addresses():
     try:return set(re.findall(r'inet6? ([0-9a-fA-F.:]+)',subprocess.run(['ip','-o','addr','show'],capture_output=True,text=True,timeout=5).stdout))
     except Exception:return set()
@@ -62,6 +71,7 @@ class Monitor:
         self.fails=defaultdict(deque)
         self.offsets={}
         self.hits=defaultdict(deque)                     # (tipo, ip) -> orari
+        self.scanners={}                                 # ip -> ora dell'ultima scansione
         self.broken=set()
         self.mine=own_addresses()
         self.since=self.slow_since=time.time()-DAY
@@ -98,10 +108,10 @@ class Monitor:
         if ts<time.time()-DAY or not self.foreign(ip):return
         if ts<=max(self.cleared.get('*',0),self.cleared.get(ip,0)):return
         if any(start<=ts and (end is None or ts<=end) for start,end in self.gaps):return
+        if is_scan(kind):self.scanners[ip]=max(ts,self.scanners.get(ip,0))
         with self.lock:
             for e in reversed(self.events):
-                scan=lambda name:'nmap' in name.lower() or 'porte' in name   # la stessa scansione vista da due fonti
-                if e[3]==ip and abs(ts-e[1])<300 and (e[2]==kind or scan(kind) and scan(e[2])):
+                if e[3]==ip and abs(ts-e[1])<300 and (e[2]==kind or is_scan(kind) and is_scan(e[2])):   # la stessa scansione vista da due fonti
                     if e[2]==kind:e[5]+=1
                     elif kind.startswith('Scansione nmap'):e[2]=kind
                     e[1]=max(e[1],ts)
@@ -218,7 +228,7 @@ class Monitor:
             if re.match(r'\d{9,}\.\d',line):return float(line.split(' ',1)[0])
             if line[:4].isdigit() and line[4]=='-':
                 return datetime.datetime.fromisoformat(line[:19].replace('T',' ')).timestamp()
-            t=datetime.datetime.strptime(f'{datetime.date.today().year} {line[:15]}','%Y %b %d %H:%M:%S')
+            t=datetime.datetime.strptime(f'{datetime.date.today().year} {numbered(line[:15])}','%Y %m %d %H:%M:%S')
             return t.timestamp()
         except ValueError:return 0
 
@@ -260,7 +270,11 @@ class Monitor:
             m=re.search(r'scan detected(?: \((.*?)\))?: (\S+) ->',line)
             if m and several_ports(line):self.add(ts,(m[1] or 'Scansione porte').replace(' scan',''),m[2],2)
             m=re.search(r'src: (\S+) signature match: "(.*?)"',line)
-            if m:self.add(ts,m[2],m[1],3)
+            if m:
+                if re.search(r'scan|nmap',m[2],re.I):self.add(ts,f'Scansione porte: {m[2]}',m[1],2)   # firma di scansione, non attacco
+                elif abs(ts-self.scanners.get(m[1],-1e9))<=300:pass   # psad giudica dalla sola porta: è la scansione in corso
+                elif 'communication attempt' in m[2]:self.add(ts,m[2],m[1],1)     # una bussata isolata, non un attacco
+                else:self.add(ts,m[2],m[1],3)
         self.since=since
         if 'ssh' in FILES:logins=self.lines('ssh')
         elif HAS_JOURNAL:logins=self.journal('ssh',['-t','sshd','-t','sshd-session'])
@@ -287,14 +301,19 @@ class Monitor:
         for line in [l for name in list(FILES) if name.startswith('web') for l in self.lines(name)]:
             m=re.match(r'(?:\S+:\d+ )?(\S+) .*?\[([^\]]+)\] (.*)',line)
             if not m:continue
-            try:when=datetime.datetime.strptime(m[2],'%d/%b/%Y:%H:%M:%S %z').timestamp()
+            try:when=datetime.datetime.strptime(numbered(m[2]),'%d/%m/%Y:%H:%M:%S %z').timestamp()
             except ValueError:continue
+            if WEB[0][1].search(m[3]):                  # richiesta di nmap: è la scansione, qualunque cosa chieda
+                self.add(when,WEB[0][0],m[1],2)
+                continue
+            scanning=abs(when-self.scanners.get(m[1],-1e9))<=300
             if LOGIN_PAGE.match(m[3]) and self.many(when,'login',m[1],10,300):self.add(when,'Forza bruta login web',m[1],3)
-            if re.search(r'" 404 ',m[3]) and self.many(when,'404',m[1],30,60):self.add(when,'Ricerca di cartelle web',m[1],2)
+            if not scanning and re.search(r'" 404 ',m[3]) and self.many(when,'404',m[1],30,60):self.add(when,'Ricerca di cartelle web',m[1],2)
             for kind,pattern in WEB:
                 if pattern.search(m[3]):
                     attack=re.search(r'SQL|XSS|shell|comando|file di sistema|SSRF',kind)
-                    self.add(when,kind,m[1],3 if attack else 2)
+                    # durante una scansione le semplici ricognizioni ne fanno parte; gli attacchi veri no
+                    if attack or not scanning or 'Scan' in kind:self.add(when,kind,m[1],3 if attack else 2)
                     break
         self.since=begin-1
         if slow:self.slow_since=begin-1
