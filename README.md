@@ -2,6 +2,26 @@
 
 HUD locale per **XFCE con X11, compositing e xfdesktop**, per Debian 12, Arch Linux e Slackware 15. GTK 3, Cairo, Python 3 e psutil. Include 14 sfondi panoramici, Calendario Terrestre, telemetria, logo NetSkyDiver, scheda astronomica sincronizzata, riquadri in vetro smerigliato e **NetSkyRadar**, il radar che avvisa di scansioni e attacchi. Nessun servizio cloud necessario.
 
+## Icone del desktop (0.5.0)
+
+Icone con la stessa cornice a vetro dei riquadri, in `assets/icons/desktop/`: cartelle tematiche, Cestino, Home, disco, terminale, radar, lettore e altre. Si rigenerano con `python3 scripts/icone-desktop.py` (Pillow e font DejaVu).
+
+![Icone del desktop](docs/screenshots/icone.jpg)
+
+- **Programmi:** nel file `.desktop` scrivi il percorso del PNG in `Icon=`.
+- **Cartelle sul desktop XFCE:** xfdesktop 4.18 ignora l'icona impostata da Thunar. Copia il PNG nella cartella come `folder.jpg` e attiva le anteprime del desktop (`/desktop-icons/show-thumbnails` in `xfce4-desktop`).
+- **Cestino, Home, File system:** servono in un tema di icone con i nomi `user-trash`, `user-home`, `drive-harddisk`.
+
+## Icone del desktop (0.5.0)
+
+Icone con la stessa cornice a vetro dei riquadri, in `assets/icons/desktop/`: cartelle tematiche, Cestino, Home, disco, terminale, radar, lettore e altre. Si rigenerano con `python3 scripts/icone-desktop.py` (Pillow e font DejaVu).
+
+![Icone del desktop](docs/screenshots/icone.jpg)
+
+- **Programmi:** nel file `.desktop` scrivi il percorso del PNG in `Icon=`.
+- **Cartelle sul desktop XFCE:** xfdesktop 4.18 ignora l'icona impostata da Thunar. Copia il PNG nella cartella come `folder.jpg` e attiva le anteprime del desktop (`/desktop-icons/show-thumbnails` in `xfce4-desktop`).
+- **Cestino, Home, File system:** servono in un tema di icone con i nomi `user-trash`, `user-home`, `drive-harddisk`.
+
 ## Schermate
 
 [![ORION su desktop panoramico con la Galassia del Triangolo M33](docs/screenshots/panoramico.jpg)](docs/screenshots/panoramico.jpg)
