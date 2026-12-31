@@ -1,6 +1,6 @@
-"""Riquadro delle ultime notizie ANSA: legge il feed RSS pubblico ogni 10 minuti.
+"""Riquadro delle notizie: le ultime dell'ANSA e quelle su attacchi informatici, dai feed RSS pubblici, ogni 10 minuti.
 
-Il feed è per uso personale: il riquadro ne mostra i titoli e apre l'articolo sul sito dell'ANSA."""
+Solo titoli, per uso personale: un clic apre l'articolo sul sito di chi l'ha pubblicato."""
 import datetime,html,math,re,shutil,subprocess,threading,time,urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
@@ -13,13 +13,20 @@ import glass,hud
 
 URL='https://www.ansa.it/sito/ansait_rss.xml'
 SITE='https://www.ansa.it/'
+SECURITY=('https://www.cybersecurity360.it/feed/','https://www.securityinfo.it/feed/')
+ADVICE='https://www.acn.gov.it/portale/feedrss/-/journal/rss/20119/723192'   # bollettini dell'agenzia nazionale (CSIRT)
+HOSTS=('ansa.it','cybersecurity360.it','securityinfo.it','acn.gov.it')
+ATTACK=re.compile(r'attacc|hacker|ransomware|malware|phishing|smishing|violazion|breach|esfiltr|rubat|furto di dati|'
+                  r'cybercrim|truff|ddos|zero.?day|exploit|backdoor|botnet|spyware|trojan|sfruttat',re.I)
 WIDTH,HEIGHT=820,240
-ROWS,TOP,ROW=5,58,34
+NEWS,ALERTS=3,3
+ROWS,TOP,ROW=NEWS+ALERTS,55,29
 EVERY=600                                                  # secondi tra una lettura e l'altra
 TURN=8                                                     # secondi di evidenza per ogni titolo
 WHITE,SOFT,AQUA,SKY,ACCENT=(246,249,250),(150,184,212),(100,236,255),(135,198,255),(255,96,104)
+AMBER=(255,184,92)
 
-def parse(data):
+def parse(data,accept=None):
     """[(ora di pubblicazione, titolo, indirizzo)] dal più recente. Il feed è un testo esterno: si legge e basta."""
     if len(data)>1_000_000 or b'<!DOCTYPE' in data[:2000]:raise ValueError('feed non accettato')
     items=[]
@@ -28,17 +35,27 @@ def parse(data):
         link=(item.findtext('link') or '').strip()
         try:when=parsedate_to_datetime(item.findtext('pubDate')).timestamp()
         except (TypeError,ValueError):when=0
-        if title and ansa(link):items.append((when,title,link))
+        if title and (accept or ansa)(link):items.append((when,title,link))
     return sorted(items,reverse=True)
 
 def ansa(link):
+    return trusted(link,('ansa.it',))
+
+def trusted(link,hosts=HOSTS):
     u=urlparse(link)
     host=u.hostname or ''
-    return u.scheme=='https' and (host=='ansa.it' or host.endswith('.ansa.it'))
+    return u.scheme=='https' and any(host==h or host.endswith('.'+h) for h in hosts)
+
+def alerts(attacks,advice):
+    """Prima le notizie di attacchi, dalla più recente; se non bastano, i bollettini dell'agenzia."""
+    chosen=sorted((i for i in attacks if ATTACK.search(i[1])),reverse=True)[:ALERTS]
+    chosen+=sorted(advice,reverse=True)[:ALERTS-len(chosen)]
+    return sorted(chosen,reverse=True)
 
 class Feed:
     def __init__(self):
         self.items=[];self.updated=0;self.failed=False;self.version=0
+        self.got={}                                        # ultima lettura riuscita di ogni fonte
 
     def start(self):
         threading.Thread(target=self.run,daemon=True).start()
@@ -49,16 +66,25 @@ class Feed:
             self.read()
             time.sleep(60 if self.failed else EVERY)
 
-    def read(self):
+    def fetch(self,url):
         try:
-            request=urllib.request.Request(URL,headers={'User-Agent':'NetSkyDiver-ORION (lettore RSS personale)'})
+            request=urllib.request.Request(url,headers={'User-Agent':'NetSkyDiver-ORION (lettore RSS personale)'})
             with urllib.request.urlopen(request,timeout=20) as answer:
-                items=parse(answer.read(1_000_001))
+                items=parse(answer.read(1_000_001),trusted)
             if not items:raise ValueError('feed vuoto')
-            self.items,self.updated,self.failed=items[:ROWS],time.time(),False
+            self.got[url]=items
+            return True
         except Exception as error:
-            print('notizie:',error,flush=True)
-            self.failed=True
+            print('notizie:',urlparse(url).hostname,error,flush=True)
+            return False
+
+    def read(self):
+        ok={url:self.fetch(url) for url in (URL,ADVICE,*SECURITY)}
+        news=[i for i in self.got.get(URL,[]) if ansa(i[2])][:NEWS]
+        security=alerts([i for url in SECURITY for i in self.got.get(url,[])],self.got.get(ADVICE,[]))
+        self.items=news+security
+        self.failed=not ok[URL] or not any(ok[u] for u in (ADVICE,*SECURITY))
+        if self.items and not self.failed:self.updated=time.time()
         self.version+=1
 
     def snapshot(self):
@@ -74,7 +100,7 @@ def link_at(state,x,y):
     return state['items'][row][2] if 0<=row<len(state['items']) else None
 
 def open_link(link):
-    if not ansa(link):return
+    if not trusted(link):return
     command=['xdg-open',link]
     if shutil.which('systemd-run'):command=['systemd-run','--user','--scope','--quiet','--collect',*command]   # il browser non muore con l'HUD
     try:subprocess.Popen(command,start_new_session=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -102,7 +128,7 @@ def draw(window,g,state,c,scale):
         window.layer_key,window.layer=key,surface
     g.save();g.set_source_surface(window.layer,0,0);g.paint();g.restore()
     g.scale(scale,scale)
-    text(g,34,19,'ANSA · ULTIME NOTIZIE',21,SKY,400,True)
+    text(g,34,17,'NOTIZIE · ITALIA E HACKER',21,SKY,420,True)
     if state['updated']:
         stamp=time.strftime('%H:%M',time.localtime(state['updated']))
         text(g,WIDTH-44,23,('non aggiornate dalle ' if state['failed'] else 'aggiornate alle ')+stamp,14,ACCENT if state['failed'] else SOFT,300,align=1)
@@ -111,13 +137,17 @@ def draw(window,g,state,c,scale):
         return
     today=datetime.date.today()
     lit=highlighted(state)
-    for i,(when,title,_) in enumerate(state['items'][:ROWS]):
+    for i,(when,title,link) in enumerate(state['items'][:ROWS]):
         y=TOP+i*ROW
+        hack=not ansa(link) or bool(ATTACK.search(title))      # in ambra gli attacchi e gli avvisi
+        colour=AMBER if hack else AQUA
+        if i and not ansa(link) and ansa(state['items'][i-1][2]):
+            g.set_source_rgba(*(v/255 for v in AMBER),.45);g.rectangle(30,y-1,WIDTH-60,1);g.fill()
         if i==lit:
             p=cairo.LinearGradient(24,0,WIDTH-24,0)
-            p.add_color_stop_rgba(0,.39,.92,1,.22);p.add_color_stop_rgba(1,.39,.92,1,.03)
-            g.set_source(p);g.rectangle(24,y,WIDTH-48,ROW-3);g.fill()
-            g.set_source_rgb(*(v/255 for v in AQUA));g.rectangle(24,y+4,3,ROW-11);g.fill()
+            p.add_color_stop_rgba(0,*(v/255 for v in colour),.22);p.add_color_stop_rgba(1,*(v/255 for v in colour),.03)
+            g.set_source(p);g.rectangle(24,y+1,WIDTH-48,ROW-2);g.fill()
+            g.set_source_rgb(*(v/255 for v in colour));g.rectangle(24,y+4,3,ROW-8);g.fill()
         day=datetime.date.fromtimestamp(when)
-        text(g,38,y+6,time.strftime('%H:%M' if day==today else '%d/%m',time.localtime(when)),15,AQUA,70,True)
-        text(g,108,y+4,title,19,WHITE if i==lit else (214,228,240),WIDTH-140)
+        text(g,38,y+5,time.strftime('%H:%M' if day==today else '%d/%m',time.localtime(when)),14,colour,70,True)
+        text(g,108,y+3,title,17,WHITE if i==lit else (214,228,240),WIDTH-140)
