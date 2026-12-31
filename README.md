@@ -2,6 +2,18 @@
 
 HUD locale per **XFCE con X11, compositing e xfdesktop**, sviluppato su Debian 12. GTK 3, Cairo, Python 3 e psutil. Include 14 sfondi panoramici, Calendario Terrestre, telemetria, logo NetSkyDiver e scheda astronomica sincronizzata. Nessun servizio cloud necessario.
 
+## Schermate
+
+[![ORION su desktop panoramico con la Galassia del Triangolo M33](docs/screenshots/panoramico.jpg)](docs/screenshots/panoramico.jpg)
+
+**Panoramico · 3840 × 1080** — I pannelli laterali lasciano libera la galassia. La scheda astronomica collega la telemetria al Calendario Terrestre.
+
+| Monitor singolo · 1920 × 1080 | Monitor verticale · 1080 × 1920 |
+|:---:|:---:|
+| [![Saturno con HUD su un monitor Full HD](docs/screenshots/singolo.jpg)](docs/screenshots/singolo.jpg) | [<img src="docs/screenshots/verticale.jpg" alt="La Terra con i pannelli disposti in verticale" width="180">](docs/screenshots/verticale.jpg) |
+
+Apri le immagini per vederle alla risoluzione originale. Le schermate provengono dalla modalità di anteprima di ORION in sessioni X11 virtuali. Nome del computer e interfaccia di rete sono anonimizzati.
+
 ## Installazione per utente
 
 Su Debian 12 installare le dipendenze di sistema con APT.
@@ -39,4 +51,4 @@ CPU, RAM, spazio su /, temperature e traffico di rete sono campionati ogni secon
     /usr/bin/python3 tests/telemetry.py
     xvfb-run -a -s '-screen 0 1920x1080x24' /usr/bin/python3 src/main.py --preview
 
-L'anteprima produce Anteprima.png con dati del computer locale. Xvfb richiede i pacchetti xvfb e xauth. Le immagini allegate fanno parte del pacchetto privato. Verificare le licenze delle risorse prima di una redistribuzione pubblica.
+L'anteprima produce Anteprima.png con dati del computer locale. Xvfb richiede i pacchetti xvfb e xauth. Verificare le licenze delle risorse prima di una redistribuzione pubblica.
