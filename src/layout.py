@@ -40,7 +40,7 @@ def arrange(outputs,c):
     right=max(10,round(width*.01))
     available=width-margin-right
     stacked=available<1530
-    scale=min(available/(1450 if stacked else 2330),
+    scale=min(available/(1870 if stacked else 2330),
               max(1,height-102)/(1250 if stacked else 870),
               min(width/3300,height/1080)**.46*c['Scala']/100)
     scale=max(.1,scale)
@@ -56,7 +56,7 @@ def arrange(outputs,c):
         items[2]=(width-right-780*scale,top+195*scale,780,399)
     cal=(width-right-820*scale,bottom-294*scale,820,294)
     if stacked:
-        items[3]=(margin,bottom-578*scale,980,260)
+        items[3]=(margin,bottom-260*scale,980,260)
     items.append(cal)
     boxes=[]
     for i,(px,py,a,b) in enumerate(items):
@@ -69,3 +69,16 @@ def arrange(outputs,c):
         py=max(36,min(height-h-36,round(py)))
         boxes.append((x+px,y+py,w,h))
     return scale,boxes
+
+
+def card_position(boxes,scale):
+    """Scheda astronomica sotto l'orologio quando il ponte non entra."""
+    x,y,a,h=boxes[0]
+    net_x,net_y,_,net_h=boxes[2]
+    cpu_x,cpu_y,_,_=boxes[3]
+    cal_x,cal_y,_,_=boxes[4]
+    w,h_card=ceil(796*scale),ceil(140*scale)
+    top=y+h+ceil(20*scale)
+    if x+w<=net_x and top+h_card<=min(cpu_y,cal_y):
+        return x,top,w,h_card
+    return x,min(cpu_y,cal_y)-ceil(160*scale),w,h_card

@@ -94,8 +94,9 @@ else:
                 bridge.resize(target-x,abs(start-end)+int(156*scale))
                 bridge.route=tuple(v/scale for v in (target-x,center-x,start-top,base-top,end-top))
             else:
-                bridge.move(center-int(398*scale),min(y,z)-int(160*scale))
-                bridge.resize(int(796*scale)+1,int(140*scale)+1)
+                bx,by,bw,bh=layout.card_position(boxes,scale)
+                bridge.move(bx,by)
+                bridge.resize(bw,bh)
                 bridge.route=(796,398,70,70,70)
             bridge.queue_draw()
         return True

@@ -1,6 +1,6 @@
 import sys
 sys.path.insert(0,'src')
-from layout import Screen,arrange,canvas
+from layout import Screen,arrange,canvas,card_position
 import json,itertools
 config=json.load(open('config/default.json'))
 cases=[(800,600),(1024,768),(1280,720),(1366,768),(1440,900),(1920,1080),(2560,1440),(3440,1440),(3840,2160),(5120,1440),(1080,1920),(2160,3840)]
@@ -16,6 +16,8 @@ for monitors in scenarios:
     for factor in (65,100,120):
         config['Scala']=factor
         scale,boxes=arrange(monitors,config)
+        if min(x+w//2-boxes[3][0]-boxes[3][2],boxes[4][0]-x-w//2)<=455*scale:
+            boxes.append(card_position(boxes,scale))
         for l,t,a,b in boxes:
             assert x<=l and y<=t and l+a<=x+w and t+b<=y+h,(w,h,boxes)
         for p,q in itertools.combinations(boxes,2):

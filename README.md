@@ -23,7 +23,7 @@ Aprire **NetSkyDiver ORION** sulla Scrivania. L'installazione non attiva la rota
 
 ## Monitor
 
-La geometria GDK viene riletta ogni secondo. Due monitor affiancati con almeno il 72% di altezza comune rispetto al più alto usano una fascia condivisa. Su monitor verticali affiancati a orizzontali con poco spazio comune, sovrapposti, in modalità clone o in configurazioni più complesse l'HUD usa il principale. Il calendario è un unico pannello trasparente. Il layout compatto colloca la scheda astronomica sopra i pannelli inferiori. Gli offset manuali possono causare sovrapposizioni. La larghezza riservata alle icone è proporzionale con un massimo di 355 pixel.
+La geometria GDK viene riletta ogni secondo. Due monitor affiancati con almeno il 72% di altezza comune rispetto al più alto usano una fascia condivisa. Su monitor verticali affiancati a orizzontali con poco spazio comune, sovrapposti, in modalità clone o in configurazioni più complesse l'HUD usa il principale. Il calendario è un unico pannello trasparente. Il layout compatto colloca la scheda astronomica sotto l’orologio. Gli offset manuali possono causare sovrapposizioni. La larghezza riservata alle icone è proporzionale con un massimo di 355 pixel.
 
 XRandR individua i connettori attivi. Se XFCE è già in modalità estesa su tutte le uscite, ORION compone un panorama unico. Altrimenti ciascun monitor mostra lo stesso soggetto nelle proprie proporzioni. Sui formati stretti una copia sfocata riempie i margini. Cambiando schermo il gestore ricompone lo sfondo. Il profilo richiede XFCE X11. Wayland, driver e fattori di scala misti non sono certificati. La verifica fisica è avvenuta su due monitor Full HD affiancati. Le altre geometrie sono prove software.
 
@@ -35,7 +35,7 @@ CPU, RAM, spazio su /, temperature e traffico di rete sono campionati ogni secon
 
 ## Test
 
-    /usr/bin/python3 tests/layouts.py
+    bash tests/session.sh
     /usr/bin/python3 tests/telemetry.py
     xvfb-run -a -s '-screen 0 1920x1080x24' /usr/bin/python3 src/main.py --preview
 
