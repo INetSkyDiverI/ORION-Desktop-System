@@ -34,6 +34,10 @@ Icone con la stessa cornice a vetro dei riquadri, in `assets/icons/desktop/`: ca
 
 Apri le immagini per vederle alla risoluzione originale. Le schermate provengono dalla modalità di anteprima di ORION in sessioni X11 virtuali. Nome del computer e interfaccia di rete sono anonimizzati; gli eventi del radar sono dimostrativi, con indirizzi riservati alla documentazione.
 
+## Orologio orbitale (0.6.0)
+
+Il riquadro dell'ora ha un globo terrestre olografico che gira, un satellite con la scia che segna i secondi, le ore in cifre luminose e una cometa che mostra quanta parte della giornata è passata. L'animazione ridisegna solo il quadrante, 10 volte al secondo.
+
 ## NetSkyRadar
 
 Sta in basso, tra la scheda astronomica e il calendario; su un monitor singolo sotto il riquadro di rete. Se non c'è spazio non compare. È verde (protetto), giallo (scansione) o rosso (attacco) e annuncia a voce la scansione, l'attacco e il ritorno al verde.

@@ -1,5 +1,5 @@
 from orion_type import write,wordmark
-import glass
+import glass,clock_panel
 import datetime,math,cairo,gi
 from functools import lru_cache
 from io import BytesIO
@@ -201,8 +201,7 @@ def draw(window,g,data,c):
         return True
     if window.kind==0:
         box(0,0,480,174,'ORA LOCALE')
-        write(g,239,60,now.strftime('%H:%M:%S'),54,6,aqua)
-        text(28,128,f'{aggiorna.DAYS[now.weekday()]} {now.day} {aggiorna.MONTHS[now.month-1]} {now.year}',21,gold,430)
+        clock_panel.draw(g,c)
     elif window.kind==1:
         box(0,0,820,154,'DESKTOP SYSTEM')
         text(273,15,host,32,mint,515)

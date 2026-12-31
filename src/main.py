@@ -24,7 +24,7 @@ if control:
     center.open_center()
 else:
     windows=[]
-    import threat_monitor,radar_panel,radar_detail,radar_siren,glass
+    import threat_monitor,radar_panel,radar_detail,radar_siren,glass,clock_panel
     siren=radar_siren.Siren()
     radar_panel.siren_on=siren.enabled
     threats=threat_monitor.Monitor().start()
@@ -181,6 +181,13 @@ else:
     windows[8].get_window().set_cursor(Gdk.Cursor.new_from_name(windows[8].get_display(),'pointer'))
     tick()
     GLib.timeout_add(1000,tick)
+    def orbit():
+        clock=windows[0]                                   # il satellite dei secondi scorre fluido
+        if clock.get_visible():
+            zoom=c['Scala']/100
+            clock.queue_draw_area(*(int(v*zoom) for v in clock_panel.DIAL_AREA))
+        return True
+    GLib.timeout_add(100,orbit)
     def sweep():
         radar=windows[8]
         level=0

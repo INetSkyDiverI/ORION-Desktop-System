@@ -15,15 +15,16 @@ paths={
 'I':'7,0 7,20',
 'N':'0,20 0,0 14,20 14,0',
 ':':'7,5 7,6;7,14 7,15',
+' ':'',                                                    # due punti spenti
 '%':'0,19 14,1'}
 paths['O']=paths['0']
-def write(g,center,y,value,height,spacing=6,rgb=(246,249,250)):
-    widths=[6 if ch in 'I:' else 14 for ch in value]
+def write(g,center,y,value,height,spacing=6,rgb=(246,249,250),weight=1.95,alpha=1):
+    widths=[6 if ch in 'I: ' else 14 for ch in value]
     g.save()
     g.translate(center-(sum(widths)+spacing*(len(value)-1))*height/40,y)
     g.scale(height/20,height/20)
-    g.set_line_width(1.95)
-    g.set_source_rgb(*(v/255 for v in rgb))
+    g.set_line_width(weight)
+    g.set_source_rgba(*(v/255 for v in rgb),alpha)
     for ch,width in zip(value,widths):
         g.save()
         g.translate((width-14)/2,0)
