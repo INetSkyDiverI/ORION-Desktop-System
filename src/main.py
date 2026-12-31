@@ -1,4 +1,4 @@
-import os,sys,fcntl,signal,time
+import os,sys,fcntl,signal,time,ctypes
 from pathlib import Path
 os.chdir(Path(__file__).resolve().parents[1])
 import gi
@@ -6,6 +6,12 @@ gi.require_version('Gtk','3.0')
 from gi.repository import Gtk,Gdk,GLib
 import layout,astronomy,cairo,hud,system_monitor,network_monitor,wallpaper_manager as wall
 
+try:
+    libc=ctypes.CDLL(None)
+    libc.mallopt(-8,2)                                     # due sole riserve di memoria per i thread
+    trim=libc.malloc_trim                                  # restituisce al sistema la memoria liberata
+except (OSError,AttributeError):
+    trim=lambda _:None
 control='--control' in sys.argv
 preview='--preview' in sys.argv
 if preview:os.environ['ORION_TEST']='isolated'
@@ -38,8 +44,11 @@ else:
             radar_panel.draw(g,threats.snapshot(),c,w.zoom)
             return True
         return hud.draw(w,g,data,c)
+    ticks=[0]
     def tick():
         global data,c
+        ticks[0]+=1
+        if ticks[0]%20==5:trim(0)
         c=load()
         if not preview:
             try:refresh(c)
@@ -82,7 +91,7 @@ else:
             w.move(x,y)
             w.set_visible(c['HUD'] if w.kind!=7 else active and c['Calendario'])
             if w.kind in (1,7):redraw(w,a,b,time.strftime('%x'))     # nome del sistema e calendario non cambiano
-            else:w.queue_draw()
+            elif w.kind==0 or ticks[0]%2==0 or not hasattr(w,'layer'):w.queue_draw()   # misure ogni 2 secondi
         for w,(left,right) in zip(windows[4:6],[(0,1),(1,2)]):
             x,y,a,_=boxes[left]
             end,z,_,_=boxes[right]
@@ -138,7 +147,8 @@ else:
             radar.zoom=zoom
             radar.resize(rw,rh)
             radar.move(*place)
-            radar.queue_draw()
+            state=threats.snapshot()
+            redraw(radar,rw,rh,state['level'],state.get('paused'),state.get('ready'),state.get('sensor'),radar_panel.summary(state),radar_panel.pending(),radar_panel.siren_on,int(time.time())//30)
         return True
     for i in range(9):
         w=Gtk.Window()
@@ -187,7 +197,7 @@ else:
             zoom=c['Scala']/100
             clock.queue_draw_area(*(int(v*zoom) for v in clock_panel.DIAL_AREA))
         return True
-    GLib.timeout_add(100,orbit)
+    GLib.timeout_add(200,orbit)
     def sweep():
         radar=windows[8]
         level=0
@@ -195,7 +205,7 @@ else:
             level=threats.snapshot()['level']
             if level>=2:radar.queue_draw()
             else:radar.queue_draw_area(*(int(v*radar.zoom) for v in radar_panel.DIAL_AREA))
-        GLib.timeout_add(55 if level>=2 else 100,sweep)    # a riposo 10 fotogrammi al secondo, in allarme 18
+        GLib.timeout_add(55 if level>=2 else 125,sweep)    # a riposo 8 fotogrammi al secondo, in allarme 18
         return False
     sweep()
     if preview:

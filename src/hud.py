@@ -57,6 +57,29 @@ def calendar_face(day):
     stream.seek(0)
     return cairo.ImageSurface.create_from_png(stream)
 
+def panels(window,g,c,items):
+    """Fondo dei riquadri (vetro, cornice, titolo): si rifà solo se cambia qualcosa."""
+    scale=g.get_matrix().xx
+    key=(items,scale,c['Opacità'],glass.key())
+    if getattr(window,'layer_key',None)!=key:
+        width=math.ceil(max(x+w for x,_,w,_,_ in items)*scale)
+        height=math.ceil(max(y+h for _,y,_,h,_ in items)*scale)
+        surface=g.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,width,height)
+        b=cairo.Context(surface);b.scale(scale,scale)
+        for x,y,w,h,title in items:
+            glass.under(b,x,y,w,h)
+            b.set_source_surface(frame(w,h),x,y)
+            b.paint_with_alpha(c['Opacità']/85 if c['Opacità']<=85 else 1)
+            layout=PangoCairo.create_layout(b)
+            desc=Pango.FontDescription('JetBrains Mono Bold' if len(title)<=17 else 'Noto Sans Display Semi-Condensed Bold')
+            desc.set_absolute_size(21*Pango.SCALE)
+            layout.set_font_description(desc);layout.set_text(title,-1)
+            layout.set_width((w-50)*Pango.SCALE);layout.set_ellipsize(Pango.EllipsizeMode.END)
+            b.set_source_rgb(*(v/255 for v in titles.get(title.split()[0],ice)))
+            b.move_to(x+34,y+19);PangoCairo.show_layout(b,layout)
+        window.layer_key,window.layer=key,surface
+    g.save();g.identity_matrix();g.set_source_surface(window.layer,0,0);g.paint();g.restore()
+
 def draw(window,g,data,c):
     cores,cpu,ram,disk,temp,level,up,dev,(gpu_name,gpu_temp)=data
     now=datetime.datetime.now()
@@ -80,11 +103,6 @@ def draw(window,g,data,c):
         color(rgb)
         g.move_to(x,y)
         PangoCairo.show_layout(g,layout)
-    def box(x,y,w,h,title):
-        glass.under(g,x,y,w,h)
-        g.set_source_surface(frame(w,h),x,y)
-        g.paint_with_alpha(c['Opacità']/85 if c['Opacità']<=85 else 1)
-        text(x+34,y+19,title,21,titles.get(title.split()[0],ice),w-50)
     def ring(x,y,r,value,tone):
         for v,col in [(100,(42,61,79)),(value,tone)]:
             color(col)
@@ -200,25 +218,24 @@ def draw(window,g,data,c):
         line([(center-12,mid+5),(center+12,mid+5)],ink,3)
         return True
     if window.kind==0:
-        box(0,0,480,174,'ORA LOCALE')
+        panels(window,g,c,((0,0,480,174,'ORA LOCALE'),))
         clock_panel.draw(g,c)
     elif window.kind==1:
-        box(0,0,820,154,'DESKTOP SYSTEM')
+        panels(window,g,c,((0,0,820,154,'DESKTOP SYSTEM'),))
         text(273,15,host,32,mint,515)
         text(273,62,distro,23,lilac,515)
         text(273,97,kernel,22,sky,515)
         line([(250,24),(250,129)],ice,1,.55)
         wordmark(g)
     elif window.kind==2:
+        panels(window,g,c,((0,0,384,158,'MEMORIA RAM'),(396,0,384,158,'DISCO   /'),(263,170,517,229,'RETE    /    '+dev)))
         line([(384,82),(396,82)],ice,3)
-        for x,m,title in [(0,ram,'MEMORIA RAM'),(396,disk,'DISCO   /')]:
-            box(x,0,384,158,title)
+        for x,m in [(0,ram),(396,disk)]:
             ring(x+68,92,37,m.percent,mint if x==0 else peach)
             text(x+128,57,f'{m.used/1e9:.1f} / {m.total/1e9:.1f} GB',24,ink if x==0 else gold)
             line([(x+130,101),(x+345,101)],ice,6,.22)
             line([(x+130,101),(x+130+2.15*m.percent,101)],ice,6)
             text(x+129,110,f'Liberi {m.free/1e9:.1f} GB',16,sky if x==0 else lilac)
-        box(263,170,517,229,'RETE    /    '+dev)
         for h,y,name,col in zip(history,[221,301],['RX','TX'],[(77,242,142),(255,85,87)]):
             value='N/D' if not h else (f'{h[-1]/1000:.2f} MB/s' if h[-1]>=1000 else f'{h[-1]:.1f} KB/s')
             text(292,y,name+'     '+value,18,col)
@@ -226,12 +243,11 @@ def draw(window,g,data,c):
             peak=max(1,max(h,default=0))
             line([(748-5*i,y+68-39*v/peak) for i,v in enumerate(reversed(h))],col,2)
     else:
+        panels(window,g,c,((0,0,240,260,'CARICO CPU'),(252,0,310,260,'CORE LOGICI'),(574,0,406,260,'STATO SISTEMA')))
         for edge in (240,562):
             line([(edge,130),(edge+12,130)],ice,3)
-        box(0,0,240,260,'CARICO CPU')
         ring(120,130,62,cpu,aqua if cpu<c['warning'][0] else amber if cpu<c['critical'][0] else (255,105,92))
         text(64,211,'CPU   '+degrees(None if temp is None else round(temp,1)),19,peach)
-        box(252,0,310,260,'CORE LOGICI')
         for i,v in enumerate(cores):
             y=52+166*i/max(1,len(cores)-1)
             text(278,y,f'Core {i}',16,sky)
@@ -240,7 +256,6 @@ def draw(window,g,data,c):
             tone=core_color(percent,c['warning'][0])
             line([(342,y+12),(342+1.38*v,y+12)],tone,6)
             text(493,y,f'{percent}%',16,tone)
-        box(574,0,406,260,'STATO SISTEMA')
         text(600,47,['OPTIMAL','WARNING','CRITICAL'][level],28,[(140,238,191),amber,(255,105,92)][level])
         text(600,93,'UPTIME    '+up,19,gold)
         line([(601,137),(950,137)],ice,1,.5)

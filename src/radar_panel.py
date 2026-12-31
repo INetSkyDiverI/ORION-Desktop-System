@@ -60,11 +60,19 @@ def text(g,x,y,value,size,rgb=WHITE,limit=230,mono=False,a=1,align=0):
     g.move_to(x,y)
     PangoCairo.show_layout(g,layout)
 
+_target=[None]
+
+def surface(scale):
+    """Superficie dello stesso tipo della finestra (nel server grafico): copiarla costa poco."""
+    size=(int(WIDTH*scale)+1,int(HEIGHT*scale)+1)
+    if _target[0] is None:return cairo.ImageSurface(cairo.FORMAT_ARGB32,*size)
+    return _target[0].create_similar(cairo.CONTENT_COLOR_ALPHA,*size)
+
 def dial(tone,scale):
     """Parte ferma del quadrante, disegnata una volta sola per colore e dimensione."""
     key=(tone,round(scale,3))
     if key not in _cache:
-        s=cairo.ImageSurface(cairo.FORMAT_ARGB32,int(WIDTH*scale)+1,int(HEIGHT*scale)+1)
+        s=surface(scale)
         g=cairo.Context(s);g.scale(scale,scale)
         glow(g,CX,CY,R+30,tone,.22)
         p=cairo.RadialGradient(CX,CY-30,8,CX,CY,R)
@@ -91,7 +99,7 @@ def dome(scale):
     """Cupola di vetro, bassa, sopra il quadrante: disegnata una volta sola e appoggiata a ogni fotogramma."""
     key=('cupola',round(scale,3))
     if key not in _cache:
-        s=cairo.ImageSurface(cairo.FORMAT_ARGB32,int(WIDTH*scale)+1,int(HEIGHT*scale)+1)
+        s=surface(scale)
         g=cairo.Context(s);g.scale(scale,scale)
         circle(g,CX,CY,R);g.clip()
         # curvatura: il vetro si scurisce appena verso il bordo e poi rifrange la luce
@@ -123,7 +131,7 @@ def layer(name,key,scale,paint):
     """Ridisegna uno strato solo quando cambia la sua chiave."""
     old=_cache.get(name)
     if not old or old[0]!=key:
-        s=cairo.ImageSurface(cairo.FORMAT_ARGB32,int(WIDTH*scale)+1,int(HEIGHT*scale)+1)
+        s=surface(scale)
         g=cairo.Context(s);g.scale(scale,scale)
         _cache[name]=old=(key,s,paint(g))
     return old
@@ -132,6 +140,7 @@ def stamp(g,surface,scale):
     g.save();g.scale(1/scale,1/scale);g.set_source_surface(surface,0,0);g.paint();g.restore()
 
 def draw(g,state,c,scale):
+    _target[0]=g.get_target()
     g.scale(scale,scale)
     now=time.time()
     paused=state.get('paused',False)
@@ -149,7 +158,7 @@ def draw(g,state,c,scale):
         text(b,CX,17,'NetSkyRadar',23,hud.titles['CORE'],250,True,a=light,align=.5)
     stamp(g,layer('back',(tone,scale,opacity,light,glass.key()),scale,background)[1],scale)
     # la colonna di destra si ridisegna 8 volte al secondo: basta e costa poco
-    key=(int(now*(8 if level else 1)),scale,level,len(state['events']),state['ready'],state['sensor'],now<_ask['until'],siren_on,paused)
+    key=(int(now*8) if level else int(now//30),scale,level,summary(state),state['ready'],state['sensor'],now<_ask['until'],siren_on,paused)
     column=layer('column',key,scale,lambda r:status(r,state,now,beat,level))
     stamp(g,column[1],scale)
     areas[:]=column[2]
@@ -209,6 +218,13 @@ def draw(g,state,c,scale):
     glow(g,CX,CY,15+4*beat,tone,.75)
     circle(g,CX,CY,3.4);rgba(g,WHITE);g.fill()
     stamp(g,dome(scale),scale)                             # la cupola sta sopra fascio e indirizzi
+
+def summary(state):
+    """Ciò che si legge nel riquadro: se non cambia, non si ridisegna."""
+    return (len(state['events']),tuple((e[1],e[2],e[3],e[5]) for e in state['events'][:3]),state['scans'],state['attacks'],tuple(state['broken']))
+
+def pending():
+    return time.time()<_ask['until']
 
 def status(g,state,now,beat,level):
     """Stato, contatori ed elenco; restituisce le zone cliccabili."""

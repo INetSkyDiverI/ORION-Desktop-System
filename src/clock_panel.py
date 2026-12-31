@@ -133,18 +133,57 @@ def dial(g,t,now,light):
         g.line_to(CX+math.cos(a)*R,CY+math.sin(a)*R)
         rgba(g,tone if lit else ICE,(1 if lit else .22)*light);g.set_line_width(2 if long else 1.4);g.stroke()
     g.set_dash([1.5,4]);g.new_path();g.arc(CX,CY,39,0,math.tau);rgba(g,SKY,.34*light);g.set_line_width(1);g.stroke();g.set_dash([])
-    hologram(g,t,light)
-    s=seconds/60*math.tau-math.pi/2                        # satellite dei secondi con la scia
-    for i in range(16):
-        g.new_path();g.arc(CX,CY,39,s-(i+1)*.085,s-i*.085)
-        rgba(g,AQUA,.75*(1-i/16)**1.7*light);g.set_line_width(3.2*(1-i/20));g.stroke()
+
+FRAMES=90                                                  # un giro in 18 secondi, 5 fotogrammi al secondo
+_frames={}
+_face={}
+
+def surface(g,width,height,scale):
+    """Superficie dello stesso tipo della finestra: resta nel server grafico, copiarla costa poco."""
+    s=g.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,math.ceil(width*scale),math.ceil(height*scale))
+    cr=cairo.Context(s);cr.scale(scale,scale)
+    return s,cr
+
+def stamp(g,s,x,y,scale):
+    g.save();g.translate(x,y);g.scale(1/scale,1/scale);g.set_source_surface(s,0,0);g.paint();g.restore()
+
+def globe(g,t,light,scale):
+    """Il fotogramma del globo per questo istante, calcolato solo la prima volta."""
+    index=int(t/18*FRAMES)%FRAMES
+    key=(round(scale,3),round(light,2))
+    if _frames.get('key')!=key:_frames.clear();_frames['key']=key
+    half=29+10
+    if index not in _frames:
+        s,cr=surface(g,2*half,2*half,scale)
+        cr.translate(half-CX,half-CY)
+        hologram(cr,index*18/FRAMES,light)
+        _frames[index]=s
+    stamp(g,_frames[index],CX-half,CY-half,scale)
+
+def satellite(g,t,light):
+    s=t%60/60*math.tau-math.pi/2                           # satellite dei secondi con la scia
+    for i in range(8):
+        g.new_path();g.arc(CX,CY,39,s-(i+1)*.17,s-i*.17)
+        rgba(g,AQUA,.75*(1-i/8)**1.7*light);g.set_line_width(3.2*(1-i/10));g.stroke()
     sx,sy=CX+math.cos(s)*39,CY+math.sin(s)*39
     glow(g,sx,sy,11,AQUA,.9*light);dot(g,sx,sy,2.6,WHITE,light)
 
 def draw(g,c,t=None):
     t=time.time() if t is None else t
-    now=datetime.datetime.fromtimestamp(t)
     light=min(1,c['Luce']/100+.1)
+    scale=g.get_matrix().xx
+    key=(int(t),scale,light)
+    if _face.get('key')!=key:
+        s,cr=surface(g,480,174,scale)
+        face(cr,float(int(t)),light)
+        _face.update(key=key,surface=s)
+    g.save();g.identity_matrix();g.set_source_surface(_face['surface'],0,0);g.paint();g.restore()
+    globe(g,t,light,scale)
+    satellite(g,t,light)
+
+def face(g,t,light):
+    """Stelle, ghiera, cifre, rotta del giorno e data: cambiano una volta al secondo."""
+    now=datetime.datetime.fromtimestamp(t)
     for x,y,r,phase in STARS:                              # cielo stellato che pulsa piano
         a=.16+.34*(.5+.5*math.sin(t*.9+phase))
         dot(g,x,y,r,WHITE,a)

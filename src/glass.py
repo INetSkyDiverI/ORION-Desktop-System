@@ -8,15 +8,17 @@ if not hasattr(Image,'Resampling'):Image.Resampling=Image                 # Pill
 FOLDER=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'assets','graphics')
 view={'sources':[],'origin':(0,0)}                         # sfondi (file, x, y) e posizione della finestra
 
-@lru_cache(maxsize=2)                                      # solo lo sfondo in uso: meno memoria
+@lru_cache(maxsize=2)
 def blurred(path,mtime):
+    """Sfondo sfocato a un quarto di risoluzione: dopo la sfocatura non si perde nulla."""
     with Image.open(path) as source:
         size=source.size
         small=source.convert('RGB').resize((size[0]//4,size[1]//4),Image.Resampling.BILINEAR)
     soft=small.filter(ImageFilter.GaussianBlur(4))
     soft=ImageEnhance.Color(ImageEnhance.Brightness(soft).enhance(1.12)).enhance(1.25)
-    data=bytearray(soft.resize(size,Image.Resampling.BICUBIC).convert('RGBA').tobytes('raw','BGRA'))
-    return cairo.ImageSurface.create_for_data(data,cairo.FORMAT_ARGB32,size[0],size[1],size[0]*4),data
+    data=bytearray(soft.convert('RGBA').tobytes('raw','BGRA'))
+    surface=cairo.ImageSurface.create_for_data(data,cairo.FORMAT_ARGB32,soft.width,soft.height,soft.width*4)
+    return surface,data,(size[0]/soft.width,size[1]/soft.height)
 
 def newest(width,height):
     """Lo sfondo ORION più recente di quella misura: è quello sul desktop."""
@@ -50,7 +52,10 @@ def under(g,x,y,w,h):
     g.close_path();g.clip()
     g.identity_matrix()                                    # da qui le misure sono pixel dello schermo
     for path,sx,sy in view['sources']:
-        try:surface=blurred(path,os.path.getmtime(path))[0]
+        try:surface,_,scale=blurred(path,os.path.getmtime(path))
         except OSError:continue
-        g.set_source_surface(surface,sx-wx,sy-wy);g.paint()
+        g.save();g.translate(sx-wx,sy-wy);g.scale(*scale)
+        g.set_source_surface(surface,0,0)
+        g.get_source().set_filter(cairo.FILTER_BILINEAR);g.get_source().set_extend(cairo.EXTEND_PAD)
+        g.rectangle(0,0,surface.get_width(),surface.get_height());g.fill();g.restore()
     g.restore()

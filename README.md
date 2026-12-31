@@ -38,6 +38,10 @@ Apri le immagini per vederle alla risoluzione originale. Le schermate provengono
 
 Il riquadro dell'ora ha un globo terrestre olografico che gira, un satellite con la scia che segna i secondi, le ore in cifre luminose e una cometa che mostra quanta parte della giornata è passata. L'animazione ridisegna solo il quadrante, 10 volte al secondo.
 
+## Prestazioni (0.6.1)
+
+Fondi dei riquadri, faccia dell'orologio e fotogrammi del globo sono preparati una volta e conservati nel server grafico; lo sfondo sfocato è tenuto a un quarto di risoluzione e la memoria liberata torna al sistema. Misurato su un desktop a due monitor Full HD con un processore a 6 core: processore dell'HUD da circa 8% a 3% di un core, carico di Xorg dimezzato, memoria residente da 190 a 105 MB. CPU, core, RAM, disco e rete si aggiornano ogni 2 secondi.
+
 ## NetSkyRadar
 
 Sta in basso, tra la scheda astronomica e il calendario; su un monitor singolo sotto il riquadro di rete. Se non c'è spazio non compare. È verde (protetto), giallo (scansione) o rosso (attacco) e annuncia a voce la scansione, l'attacco e il ritorno al verde.
