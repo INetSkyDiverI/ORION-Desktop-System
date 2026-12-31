@@ -12,8 +12,10 @@ GREEN,AMBER,RED,WHITE,SOFT,CYAN=(90,255,180),(255,188,80),(255,76,88),(246,250,2
 areas=[]                                                   # zone cliccabili: (x0,y0,x1,y1,ip)
 _cache={}
 _motion={'t':0.0,'phase':0.0}
+DIAL_AREA=(CX-R-16,CY-R-16,2*R+32,2*R+32)                  # l'unica parte che si muove a riposo
 CLEAR='#pulisci'
 SIREN='#sirena'
+PAUSE='#pausa'
 siren_on=True
 _ask={'until':0.0}                                         # conferma del pulsante PULISCI
 
@@ -100,24 +102,29 @@ def stamp(g,surface,scale):
 def draw(g,state,c,scale):
     g.scale(scale,scale)
     now=time.time()
+    paused=state.get('paused',False)
     level=state['level'] if state['level']>=2 else 0
-    tone={0:GREEN,2:AMBER,3:RED}[level]
+    tone=SOFT if paused else {0:GREEN,2:AMBER,3:RED}[level]
     beat=.5+.5*math.sin(now*(7 if level==3 else 4.2 if level else 1.8))
     dt=min(.2,max(0,now-_motion['t']));_motion['t']=now
-    _motion['phase']=(_motion['phase']+dt*(2.7 if level else 1.45))%math.tau
+    _motion['phase']=(_motion['phase']+(0 if paused else dt*(2.7 if level else 1.45)))%math.tau
     sweep=_motion['phase']
     opacity=min(1,c['Opacità']/85);light=min(1,c['Luce']/100+.1)
     def background(b):
+        glass.under(b,0,0,WIDTH,HEIGHT)                    # vetro cotto nello strato fermo
         b.set_source_surface(hud.frame(WIDTH,HEIGHT),0,0);b.paint_with_alpha(opacity)
         stamp(b,dial(tone,scale),scale)
         text(b,CX,17,'NetSkyRadar',23,hud.titles['CORE'],250,True,a=light,align=.5)
-    glass.under(g,0,0,WIDTH,HEIGHT)
-    stamp(g,layer('back',(tone,scale,opacity,light),scale,background)[1],scale)
+    stamp(g,layer('back',(tone,scale,opacity,light,glass.key()),scale,background)[1],scale)
     # la colonna di destra si ridisegna 8 volte al secondo: basta e costa poco
-    key=(int(now*8),scale,level,len(state['events']),state['ready'],state['sensor'],now<_ask['until'],siren_on)
+    key=(int(now*(8 if level else 1)),scale,level,len(state['events']),state['ready'],state['sensor'],now<_ask['until'],siren_on,paused)
     column=layer('column',key,scale,lambda r:status(r,state,now,beat,level))
     stamp(g,column[1],scale)
     areas[:]=column[2]
+    if paused:                                             # quadrante fermo, con il segno di pausa
+        for dx in (-17,5):
+            pill(g,CX+dx,CY-24,12,48,3);rgba(g,WHITE,.75*light);g.fill()
+        return
     # anelli esterni che ruotano in senso opposto
     for k,(start,length) in enumerate(((0,1.1),(2.1,.5),(3.6,.9),(5.2,.35))):
         a=start-now*(.55 if level else .22)
@@ -125,11 +132,11 @@ def draw(g,state,c,scale):
     g.set_dash([1.5,6]);circle(g,CX,CY,R+12);rgba(g,CYAN,.35);g.set_line_width(1.2)
     g.set_dash([1.5,6],now*9);g.stroke();g.set_dash([])
     # scia sfumata e fascio
-    trail=30
+    trail=20
     g.set_antialias(cairo.ANTIALIAS_NONE)                 # senza righe tra uno spicchio e l'altro
     for i in range(trail):
-        a1=sweep-i*.066
-        g.new_path();g.move_to(CX,CY);g.arc(CX,CY,R-1,a1-.066,a1);g.close_path()
+        a1=sweep-i*.099
+        g.new_path();g.move_to(CX,CY);g.arc(CX,CY,R-1,a1-.099,a1);g.close_path()
         rgba(g,tone,.46*(1-i/trail)**2.2);g.fill()
     g.set_antialias(cairo.ANTIALIAS_DEFAULT)
     ex,ey=CX+math.cos(sweep)*(R-1),CY+math.sin(sweep)*(R-1)
@@ -174,7 +181,8 @@ def status(g,state,now,beat,level):
     rows=[]
     partial=bool(state['broken']) or not state['sensor']
     x=282
-    if not state['ready']:word,badge='AVVIO…',SOFT
+    if state.get('paused'):word,badge,level='IN PAUSA',SOFT,0
+    elif not state['ready']:word,badge='AVVIO…',SOFT
     elif level==3:word,badge='ATTACCO',RED
     elif level==2:word,badge='SCANSIONE',AMBER
     elif partial:word,badge='PARZIALE',AMBER
@@ -217,10 +225,12 @@ def status(g,state,now,beat,level):
         y+=50
     if not state['events'] and state['ready']:
         pill(g,x,108,230,96,10);rgba(g,(120,190,230),.06);g.fill()
-        text(g,x+115,128,'Cielo sereno',18,GREEN,220,align=.5)
-        text(g,x+115,160,'nessun evento nelle ultime 24 ore',11,SOFT,220,align=.5)
+        off=state.get('paused')
+        text(g,x+115,128,'Monitoraggio fermo' if off else 'Cielo sereno',18,SOFT if off else GREEN,220,align=.5)
+        text(g,x+115,160,'premi AVVIA per riprendere' if off else 'nessun evento nelle ultime 24 ore',11,SOFT,220,align=.5)
 
-    if state['ready'] and not state['sensor']:text(g,x,265,'sensore scansioni non attivo',12,AMBER,235)
+    if state.get('paused'):pass
+    elif state['ready'] and not state['sensor']:text(g,x,265,'sensore scansioni non attivo',12,AMBER,235)
     elif state['broken']:text(g,x,265,'non leggo: '+', '.join(state['broken']),12,AMBER,235)
     elif state['events']:
         more=len(state['events'])-3
@@ -241,4 +251,15 @@ def status(g,state,now,beat,level):
             g.new_path();g.arc(bx+17,by+11,r,-.8,.8);rgba(g,WHITE,.9);g.set_line_width(1.2);g.stroke()
     text(g,bx+29,by+4,'ON' if siren_on else 'OFF',10,WHITE if siren_on else SOFT,20)
     rows.append((bx-2,by-4,bx+54,by+26,SIREN))
+    off=state.get('paused')                                # pulsante pausa / avvio
+    bx,by,tint=216,254,GREEN if off else CYAN
+    pill(g,bx,by,60,22,7);rgba(g,tint,.32 if off else .10);g.fill_preserve()
+    rgba(g,tint,.9);g.set_line_width(1.1);g.stroke()
+    if off:
+        g.move_to(bx+8,by+5);g.line_to(bx+17,by+11);g.line_to(bx+8,by+17);g.close_path();rgba(g,WHITE);g.fill()
+    else:
+        for dx in (8,14):g.rectangle(bx+dx,by+6,3,10)
+        rgba(g,WHITE);g.fill()
+    text(g,bx+22,by+4,'AVVIA' if off else 'PAUSA',10,WHITE,36)
+    rows.append((bx-3,by-4,bx+63,by+26,PAUSE))
     return rows

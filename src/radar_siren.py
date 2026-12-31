@@ -28,6 +28,10 @@ class Siren:
 
     def check(self,state):
         """Annuncia un nuovo attacco, una nuova scansione e il ritorno al verde."""
+        if state.get('paused'):                            # in pausa: silenzio
+            self.alarm=False
+            self.stop()
+            return
         now,new=time.time(),set()
         for first,last,kind,ip,level,count in state['events']:
             if level<2 or (first,ip,level) in self.known:continue

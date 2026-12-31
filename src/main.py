@@ -1,4 +1,4 @@
-import os,sys,fcntl,signal
+import os,sys,fcntl,signal,time
 from pathlib import Path
 os.chdir(Path(__file__).resolve().parents[1])
 import gi
@@ -70,11 +70,19 @@ else:
         if not active and len(monitors)==2 and width>=3200:
             x,y,a,b=boxes[2]
             boxes[2]=(x,oy+int(height*.415),a,b)
+        look=(c['Opacità'],c['Luce'],c['Scala'],glass.key()[1])
+        def redraw(w,*content):
+            """Ridisegna solo se il contenuto è cambiato (e comunque ogni minuto)."""
+            signature=(look,tuple(w.get_position()),content,int(time.time())//60)
+            if signature!=getattr(w,'drawn',None):
+                w.drawn=signature
+                w.queue_draw()
         for w,(x,y,a,b) in zip(windows[:4]+[windows[7]],boxes):
             w.resize(a,b)
             w.move(x,y)
             w.set_visible(c['HUD'] if w.kind!=7 else active and c['Calendario'])
-            w.queue_draw()
+            if w.kind in (1,7):redraw(w,a,b,time.strftime('%x'))     # nome del sistema e calendario non cambiano
+            else:w.queue_draw()
         for w,(left,right) in zip(windows[4:6],[(0,1),(1,2)]):
             x,y,a,_=boxes[left]
             end,z,_,_=boxes[right]
@@ -86,7 +94,7 @@ else:
                 w.move(x+a,base)
                 w.resize(span,abs(y-z)+int(120*scale))
                 w.route=(span/scale,(y-base)/scale+82,(z-base)/scale+82)
-                w.queue_draw()
+                redraw(w,w.route)
         bridge=windows[6]
         bridge.set_visible(c['HUD'] and active)
         if c['HUD'] and active:
@@ -109,7 +117,7 @@ else:
                 bridge.move(bx,by)
                 bridge.resize(bw,bh)
                 bridge.route=(796,398,70,70,70)
-            bridge.queue_draw()
+            redraw(bridge,bridge.route,bridge.body,bridge.astro)
         # radar: tra la scheda centrale e il calendario in basso a destra
         radar=windows[8]
         cal_x,cal_y,_,cal_h=boxes[4]
@@ -154,7 +162,10 @@ else:
         ip=radar_panel.hit(event.x/w.zoom,event.y/w.zoom) or (state['events'][0][3] if state['events'] else None)
         print('radar: clic',int(event.x),int(event.y),event.button,ip,flush=True)
         if event.button==1:siren.stop()                       # un clic sul radar la zittisce
-        if event.button==1 and ip==radar_panel.SIREN:
+        if event.button==1 and ip==radar_panel.PAUSE:
+            threats.toggle_pause()
+            w.queue_draw()
+        elif event.button==1 and ip==radar_panel.SIREN:
             radar_panel.siren_on=siren.toggle()
             if siren.enabled:siren.play('sicuro' if threats.snapshot()['level']<2 else 'scansione')                     # riaccendendola si sente com'è
             w.queue_draw()
@@ -171,9 +182,15 @@ else:
     tick()
     GLib.timeout_add(1000,tick)
     def sweep():
-        if windows[8].get_visible():windows[8].queue_draw()
-        return True
-    GLib.timeout_add(45,sweep)
+        radar=windows[8]
+        level=0
+        if radar.get_visible() and not threats.paused:     # in pausa basta una volta al secondo
+            level=threats.snapshot()['level']
+            if level>=2:radar.queue_draw()
+            else:radar.queue_draw_area(*(int(v*radar.zoom) for v in radar_panel.DIAL_AREA))
+        GLib.timeout_add(55 if level>=2 else 100,sweep)    # a riposo 10 fotogrammi al secondo, in allarme 18
+        return False
+    sweep()
     if preview:
         def capture():
             from PIL import Image

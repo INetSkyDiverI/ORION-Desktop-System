@@ -3,7 +3,7 @@ import os,sys,tempfile,time,datetime
 sys.path.insert(0,(sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src')))
 import threat_monitor as t
 t.HAS_JOURNAL=True
-d=tempfile.mkdtemp(); os.makedirs(d+'/s'); t.CLEARED=d+'/logs/pulito.json'; t.GATEWAY=d+'/logs/router.json'
+d=tempfile.mkdtemp(); os.makedirs(d+'/s'); t.CLEARED=d+'/logs/pulito.json'; t.PAUSED=d+'/logs/pausa.json'; t.GATEWAY=d+'/logs/router.json'
 now=datetime.datetime.now().astimezone()
 iso=now.strftime('%Y-%m-%dT%H:%M:%S'); web=now.strftime('%d/%b/%Y:%H:%M:%S %z')
 w=lambda ip,req,agent='Mozilla':f'{ip} - - [{web}] "GET {req} HTTP/1.1" 404 1 "-" "{agent}"'
@@ -73,3 +73,16 @@ m=t.Monitor(); m.router=lambda:(None,None); m.poll()
 assert {'203.0.113.60','203.0.113.61','203.0.113.62'}<={e[3] for e in m.events},m.events
 assert not m.snapshot()['broken'],m.broken
 print('senza systemd: prove superate')
+t.HAS_JOURNAL=True; t.FILES={}
+t.CLEARED=d+'/p/pulito.json'; t.PAUSED=d+'/p/pausa.json'; t.GATEWAY=d+'/p/router.json'
+m=t.Monitor(); m.journal=lambda *a:[]
+assert m.toggle_pause() is True
+m.add(time.time(),'Forza bruta SSH','203.0.113.70',3); assert not m.events and m.snapshot()['level']==0
+assert t.Monitor().paused is True                                          # resta in pausa dopo il riavvio
+during=time.time()
+assert m.toggle_pause() is False
+m.add(during,'Forza bruta SSH','203.0.113.70',3); assert not m.events      # accaduto in pausa: ignorato
+m.add(time.time()+1,'Forza bruta SSH','203.0.113.70',3); assert m.snapshot()['level']==3
+sir=radar_siren.Siren(d+'/s'); sir.enabled=True; sir.alarm=True; said=[]; sir.play=said.append
+sir.check({'paused':True,'events':[],'level':0}); assert not said and not sir.alarm
+print('pausa: prove superate')

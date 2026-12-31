@@ -15,9 +15,16 @@ import platform,subprocess
 from concurrent.futures import ThreadPoolExecutor
 host=platform.node()
 kernel=platform.system()+' '+platform.release()
-distro=platform.freedesktop_os_release()['PRETTY_NAME']
+def distro_name():                                          # Python 3.9 (Slackware 15) non ha freedesktop_os_release
+    try:
+        with open('/etc/os-release',encoding='utf-8') as f:
+            values=dict(line.rstrip().split('=',1) for line in f if '=' in line)
+        return values.get('PRETTY_NAME','Linux').strip('"\'')
+    except OSError:return 'Linux'
+distro=distro_name()
 worker=ThreadPoolExecutor(max_workers=1)
 pending=None
+asked=0
 reading=('GPU',None)
 def query_gpu():
     try:
@@ -28,8 +35,14 @@ def query_gpu():
         return 'GPU',None
 
 def gpu():
-    global pending,reading
-    if pending is None or pending.done():
+    global pending,reading,asked
+    if pending is None or (pending.done() and time.monotonic()-asked>=10):   # nvidia-smi ogni 10 s
         if pending is not None:reading=pending.result()
         pending=worker.submit(query_gpu)
+        asked=time.monotonic()
+    return gpu_ready()
+
+def gpu_ready():
+    global reading
+    if pending is not None and pending.done():reading=pending.result()
     return reading

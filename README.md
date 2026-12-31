@@ -21,16 +21,50 @@ Sta in basso, tra la scheda astronomica e il calendario; su un monitor singolo s
 - **Clic su un indirizzo:** tipo di attacco, gravità, dettagli, soluzioni e il comando per bloccarlo. Il radar non blocca nulla da solo.
 - **PULISCI** (con conferma) svuota l'elenco; i registri del sistema restano.
 - **Altoparlante:** accende e spegne le voci.
+- **PAUSA / AVVIA:** ferma e riprende il monitoraggio. Ciò che accade durante la pausa viene ignorato. Il sensore, se installato, resta attivo come servizio di sistema.
 
-| Rilevamento | Soglia o fonte |
-|---|---|
-| Scansione di porte (SYN, FIN, NULL, XMAS, UDP) | 12 porte in un minuto (sensore) |
-| Sovraccarico SYN / ping | 200 richieste o 100 ping in 10 secondi (sensore) |
-| Forza bruta sui servizi (SSH, Samba, posta, desktop remoto, database) | 30 connessioni in un minuto (sensore) |
-| Accessi SSH falliti, forza bruta, accesso dopo molti errori o da Internet | registri SSH |
-| Indirizzi bannati, firme di attacco | fail2ban, psad |
-| ARP spoofing | il router cambia scheda di rete |
-| XSS, SQL injection, web shell, file di sistema o segreti, comandi remoti, scanner, forza bruta sul login | registri di Apache o nginx |
+### Scansioni riconosciute
+
+| Scansione | Equivalente nmap | Soglia o fonte | Allarme |
+|---|---|---|---|
+| TCP SYN e TCP connect | `-sS`, `-sT` | 12 porte in un minuto | giallo |
+| FIN | `-sF` | 12 porte in un minuto | giallo |
+| NULL | `-sN` | 12 porte in un minuto | giallo |
+| Xmas | `-sX` | 12 porte in un minuto | giallo |
+| UDP | `-sU` | 12 porte in un minuto | giallo |
+| Porte bloccate dal firewall | | 12 porte in un minuto nel registro del kernel | giallo |
+| Script Nmap sui siti web | `--script` | registri web | giallo |
+| Scanner web: sqlmap, nikto, masscan, zgrab, gobuster, dirbuster, wpscan, nuclei | | registri web | giallo |
+| Ricerca di cartelle nascoste | | 30 pagine inesistenti in un minuto | giallo |
+| Ricerca di phpMyAdmin e pannelli di amministrazione | | registri web | giallo |
+| Ricerca di file segreti (`.env`, `.git`, `wp-config`, `id_rsa`) | | registri web | giallo |
+
+### Attacchi riconosciuti
+
+| Attacco | Soglia o fonte | Allarme |
+|---|---|---|
+| SYN flood (DoS) | 200 richieste in 10 secondi (sensore) | rosso |
+| Ping flood | 100 ping in 10 secondi (sensore) | rosso |
+| Forza bruta sui servizi: FTP, SSH, Telnet, SMTP, Samba, MySQL, PostgreSQL, RDP, VNC, porta 8443 | 30 connessioni in un minuto (sensore) | rosso |
+| Forza bruta SSH | 5 password sbagliate in 10 minuti | rosso |
+| Intrusione SSH dopo molti errori | registri SSH | rosso |
+| Accesso SSH riuscito da Internet | registri SSH | giallo |
+| Singolo accesso SSH fallito | registri SSH | solo elenco |
+| Forza bruta sulla posta | 5 autenticazioni fallite in 10 minuti | rosso |
+| Forza bruta su pagine di login web | 10 invii in 5 minuti | rosso |
+| Indirizzo bannato da fail2ban | registro di fail2ban | rosso |
+| Firme di attacco note | psad | rosso |
+| SQL injection | registri web | rosso |
+| Cross-site scripting (XSS) | registri web | rosso |
+| Web shell (c99, r57, vendor/phpunit) | registri web | rosso |
+| Lettura di file di sistema (path traversal) | registri web | rosso |
+| Esecuzione di comandi remoti (Log4Shell e simili) | registri web | rosso |
+| SSRF verso le credenziali cloud | registri web | rosso |
+| Botnet contro router e IoT (Mozi, GPON, boaform) | registri web | giallo |
+| Uso del server come proxy | registri web | giallo |
+| ARP spoofing (qualcuno si finge il router) | il router cambia scheda di rete | rosso |
+
+**Verificati dal vivo:** scansione TCP nmap, forza bruta su Samba e XSS. Gli altri sono provati con pacchetti e registri simulati, salvo UDP, FIN, NULL e le firme psad, non provati. I rilevamenti dai registri dipendono dai programmi installati e dai permessi di lettura.
 
 **Limiti:** non sostituisce un firewall o un IDS. Il sensore legge solo IPv4. Scansioni molto lente possono sfuggire e un programma che apre moltissime connessioni può sembrare un attacco. I registri non leggibili dall'utente vengono indicati nel radar come «PARZIALE».
 
@@ -48,7 +82,7 @@ Lo script riconosce la distribuzione.
 |---|---|
 | Debian 12 | in uso su un computer reale |
 | Arch Linux | prove, anteprima e sensore verificati in un contenitore, non su un desktop reale |
-| Slackware 15.0 | adattamento non ancora verificato; presuppone l'installazione completa con XFCE |
+| Slackware 15.0 | in prova in un contenitore; non ancora verificato |
 
 Clonare in una cartella scrivibile, conservando il percorso durante l'uso.
 

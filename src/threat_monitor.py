@@ -8,6 +8,7 @@ WINDOW=600                       # secondi in cui un evento tiene acceso l'allar
 os.environ['PATH']=os.environ.get('PATH','/usr/bin:/bin')+':/usr/sbin:/sbin'   # ip e ss su Slackware
 HAS_JOURNAL=bool(shutil.which('journalctl')) and os.path.isdir('/run/systemd/system')
 SENSOR_PID='/var/run/orion-radar.pid'
+PAUSED=os.path.join(os.path.dirname(CLEARED),'radar-pausa.json')
 
 def log_files():
     """Registri presenti su Debian, Arch e Slackware (con o senza systemd)."""
@@ -63,20 +64,27 @@ class Monitor:
         self.hits=defaultdict(deque)                     # (tipo, ip) -> orari
         self.broken=set()
         self.mine=own_addresses()
-        self.since=time.time()-DAY
+        self.since=self.slow_since=time.time()-DAY
         self.ready=False
+        self.turn=0
         self.sensor=False
         try:
             with open(CLEARED) as f:self.cleared=dict(json.load(f))
         except (OSError,ValueError):self.cleared={}
+        try:
+            with open(PAUSED) as f:saved=json.load(f)
+            self.paused,self.gaps=bool(saved['pausa']),[list(g) for g in saved['intervalli']]
+        except (OSError,ValueError,KeyError,TypeError):self.paused,self.gaps=False,[]
 
     def start(self):
+        self.sensor=self.sensor_running()                  # noto subito, anche se parte in pausa
         threading.Thread(target=self.run,daemon=True).start()
         return self
 
     def run(self):
         while True:
-            try:self.poll()
+            try:
+                if not self.paused:self.poll()
             except Exception as error:print('radar:',error,flush=True)
             self.ready=True
             time.sleep(5)
@@ -89,6 +97,7 @@ class Monitor:
     def add(self,ts,kind,ip,level):
         if ts<time.time()-DAY or not self.foreign(ip):return
         if ts<=max(self.cleared.get('*',0),self.cleared.get(ip,0)):return
+        if any(start<=ts and (end is None or ts<=end) for start,end in self.gaps):return
         with self.lock:
             for e in reversed(self.events):
                 scan=lambda name:'nmap' in name.lower() or 'porte' in name   # la stessa scansione vista da due fonti
@@ -98,6 +107,22 @@ class Monitor:
                     e[1]=max(e[1],ts)
                     return
             self.events.append([ts,ts,kind,ip,level,1])
+
+    def toggle_pause(self):
+        """Ferma o riprende il monitoraggio. Ciò che accade durante la pausa resta ignorato."""
+        now=time.time()
+        with self.lock:
+            self.paused=not self.paused
+            self.gaps=[g for g in self.gaps if g[1] is None or now-g[1]<DAY]
+            if self.paused:self.gaps.append([now,None])
+            else:
+                for gap in self.gaps:
+                    if gap[1] is None:gap[1]=now
+            try:
+                os.makedirs(os.path.dirname(PAUSED),exist_ok=True)
+                with open(PAUSED,'w') as f:json.dump({'pausa':self.paused,'intervalli':self.gaps},f)
+            except OSError as error:print('radar:',error,flush=True)
+        return self.paused
 
     def clear(self,ip='*'):
         """Toglie dal radar gli eventi già visti (di un indirizzo o tutti). I registri di sistema restano."""
@@ -159,7 +184,9 @@ class Monitor:
         return [l if re.match(r'\d{9,}\.\d',l) else f'{self.stamp(l):.1f} {l}' for l in self.lines(name)]
 
     def sensor_running(self):
-        if HAS_JOURNAL:return subprocess.run(['systemctl','is-active','--quiet','orion-radar']).returncode==0
+        if HAS_JOURNAL:
+            try:return subprocess.run(['systemctl','is-active','--quiet','orion-radar'],capture_output=True,timeout=10).returncode==0
+            except (OSError,subprocess.SubprocessError):return False
         try:
             with open(SENSOR_PID) as f:pid=int(f.read())
             with open(f'/proc/{pid}/cmdline','rb') as f:return b'orion-radar-sensor' in f.read()
@@ -197,14 +224,19 @@ class Monitor:
 
     def poll(self):
         begin=time.time()
+        slow=self.turn%3==0                                # le fonti pesanti una volta su tre (15 secondi)
+        self.turn+=1
+        since=self.since
         # firewall: molte porte diverse dallo stesso indirizzo in un minuto = scansione
-        for line in self.source('firewall',['-k','--grep','SRC=.*DPT=']):
+        self.since=self.slow_since if slow else since
+        for line in (self.source('firewall',['-k','--grep','SRC=.*DPT=']) if slow else []):
             m=re.match(r'(\d+\.\d+) .*?SRC=(\S+) .*?DPT=(\d+)',line)
             if not m or not self.foreign(m[2]):continue
             ts,ip,port=float(m[1]),m[2],int(m[3])
             q=self.ports[ip];q.append((ts,port))
             while q and ts-q[0][0]>60:q.popleft()
             if len({p for _,p in q})>=12:self.add(ts,'Scansione porte',ip,2)
+        self.since=since
         alerts=self.source('sensore',['-t','orion-radar'])
         for line in alerts:
             m=re.match(r'(\d+\.\d+) .*?SCAN (\S+) (\S+) \d+',line)
@@ -215,18 +247,21 @@ class Monitor:
             kind={'FLOOD':f'Sovraccarico (DoS) porta {m[5]}','PING':'Sovraccarico di ping',
                   'BRUTE':f'Forza bruta sulla porta {m[5]}'}.get(m[2])
             if kind:self.add(float(m[1]),kind,m[3],3)
-        for line in self.source('posta',['--grep','authentication failed|authenticator failed']):
+        self.since=self.slow_since if slow else since
+        for line in (self.source('posta',['--grep','authentication failed|authenticator failed']) if slow else []):
             m=re.match(r'(\d+\.\d+) .*?(?:authentication failed|authenticator failed).*?\[([0-9a-fA-F]*[.:][0-9a-fA-F.:]+)\]',line) or \
               re.match(r'(\d+\.\d+) .*?\[([0-9a-fA-F]*[.:][0-9a-fA-F.:]+)\].*?authentication failed',line)
             if m and self.many(float(m[1]),'posta',m[2],5,WINDOW):self.add(float(m[1]),'Forza bruta posta',m[2],3)
-        self.check_router()
-        self.sensor=self.sensor_running()
-        for line in self.source('psad',['-t','psad']):
+        if slow:
+            self.check_router()
+            self.sensor=self.sensor_running()
+        for line in (self.source('psad',['-t','psad']) if slow else []):
             ts=float(line.split(' ',1)[0]) if line[:1].isdigit() else 0
             m=re.search(r'scan detected(?: \((.*?)\))?: (\S+) ->',line)
             if m and several_ports(line):self.add(ts,(m[1] or 'Scansione porte').replace(' scan',''),m[2],2)
             m=re.search(r'src: (\S+) signature match: "(.*?)"',line)
             if m:self.add(ts,m[2],m[1],3)
+        self.since=since
         if 'ssh' in FILES:logins=self.lines('ssh')
         elif HAS_JOURNAL:logins=self.journal('ssh',['-t','sshd','-t','sshd-session'])
         else:logins=[];self.broken.add('ssh')
@@ -262,6 +297,7 @@ class Monitor:
                     self.add(when,kind,m[1],3 if attack else 2)
                     break
         self.since=begin-1
+        if slow:self.slow_since=begin-1
 
     def snapshot(self):
         now=time.time()
@@ -269,6 +305,6 @@ class Monitor:
             self.events=[e for e in self.events if now-e[1]<DAY]
             events=sorted((list(e) for e in self.events),key=lambda e:-e[1])
         live=[e for e in events if now-e[1]<WINDOW]
-        level=max((e[4] for e in live),default=0)
-        return {'events':events,'live':live,'level':level,'broken':sorted(self.broken),'sensor':self.sensor,'ready':self.ready,
+        level=0 if self.paused else max((e[4] for e in live),default=0)
+        return {'events':events,'live':live,'level':level,'broken':sorted(self.broken),'sensor':self.sensor,'paused':self.paused,'ready':self.ready,
                 'scans':sum(1 for e in events if e[4]==2),'attacks':sum(1 for e in events if e[4]==3)}

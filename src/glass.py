@@ -7,7 +7,7 @@ from PIL import Image,ImageEnhance,ImageFilter
 FOLDER=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'assets','graphics')
 view={'sources':[],'origin':(0,0)}                         # sfondi (file, x, y) e posizione della finestra
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=2)                                      # solo lo sfondo in uso: meno memoria
 def blurred(path,mtime):
     with Image.open(path) as source:
         size=source.size
@@ -30,6 +30,10 @@ def update(monitors,canvas,active):
         if whole:sources=[(whole,ox,oy)]
         else:sources=[(p,m.x,m.y) for m in monitors if (p:=newest(m.width,m.height))]
     view['sources']=sources
+
+def key():
+    """Cambia quando cambiano sfondo o posizione: serve a chi conserva il disegno."""
+    return (view['origin'],tuple((p,x,y,os.path.getmtime(p) if os.path.exists(p) else 0) for p,x,y in view['sources']))
 
 def show(path,x=0,y=0):
     view['sources']=[(path,x,y)]
