@@ -46,7 +46,10 @@ else:
         # posizione ricordata: chiederla al server grafico a ogni fotogramma costava metà del lavoro
         return getattr(w,'origin',None) or w.get_position()
     def moved(w,event):
-        w.origin,w.extent=w.get_position(),w.get_size()
+        # l'evento arriva anche quando non cambia niente: si richiede la posizione solo se è diversa
+        seen=(event.x,event.y,event.width,event.height)
+        if seen!=getattr(w,'seen',None):
+            w.seen,w.origin,w.extent=seen,w.get_position(),w.get_size()
         return False
     def render(w,g):
         g.set_operator(cairo.OPERATOR_SOURCE)
@@ -111,7 +114,7 @@ else:
         look=(c['Opacità'],c['Luce'],c['Scala'],glass.key()[1])
         def redraw(w,*content):
             """Ridisegna solo se il contenuto è cambiato (e comunque ogni minuto)."""
-            signature=(look,tuple(w.get_position()),content,int(time.time())//60)
+            signature=(look,tuple(where(w)),content,int(time.time())//60)
             if signature!=getattr(w,'drawn',None):
                 w.drawn=signature
                 w.queue_draw()
