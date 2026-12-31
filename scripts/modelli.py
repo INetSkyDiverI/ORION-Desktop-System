@@ -393,7 +393,64 @@ def wifi():
             mix.inputs['Fac'].default_value=(1-grow)**1.3
     return step,288
 
-ALL={'wifi':wifi,'rete':net,'terra':earth,'cpu':cpu,'ram':ram,'disco':disk,'cpu-phenom-ii':phenom}
+# ------------------------------------------------------------------ il computer, aperto: un modello per stato
+def computer(color):
+    case=mat('case',(.028,.031,.040),.8,.34);edge=mat('edge',(.45,.47,.52),1,.28)
+    board=mat('pcb',(.010,.075,.055),.2,.40);steel=mat('steel',(.66,.68,.72),1,.26)
+    black=mat('black',(.012,.012,.015),.4,.38);gold=mat('gold',(1.0,.66,.22),1,.25)
+    shroud=mat('shroud',(.05,.055,.07),.85,.30);light=mat('light',(.02,.02,.02),0,.3,color,2.6)
+    soft=mat('soft',(.02,.02,.02),0,.3,color,1.2)
+    def slab(w,h,d,x,y,z,m,parent=None,bevel=.015):        # larghezza x, profondità d su y, altezza z
+        return box(w,d,h,x,y,z-h/2,m,parent,bevel)
+    slab(1.90,2.20,.06,0,.42,0,case)                       # fondo del case
+    for x,z,w,h in ((-.95,0,.08,2.20),(.95,0,.08,2.20),(0,1.10,1.98,.08),(0,-1.10,1.98,.08)):
+        slab(w,h,.66,x,.12,z,case,None,.025)
+        slab(max(.03,w-.05) if w<h else w,h if w<h else .03,.02,x,-.22,z,edge,None,.006)
+    for x in (-.70,.70):slab(.30,.07,.55,x,.12,-1.17,black)
+    slab(1.45,1.45,.03,-.17,.36,.28,board)                 # scheda madre
+    for i in range(5):slab(.09,.09,.09,-.78+i*.11,.30,.93,black)
+    for i in range(7):slab(.055,.11,.06,-.83,.31,.55-i*.09,gold,None,.006)
+    for i in range(4):                                     # banchi di memoria con la luce
+        x=.12+i*.085
+        slab(.045,.72,.17,x,.26,.45,shroud);slab(.047,.66,.03,x,.165,.45,light,None,.006)
+    fans=[]
+    def fan(x,y,z,r,blades=7):
+        rot=link(bpy.data.objects.new('rot',None));rot.location=(x,y,z);rot.rotation_euler=(math.pi/2,0,0)
+        spin=link(bpy.data.objects.new('spin',None),rot)
+        for i in range(blades):
+            a=i*math.tau/blades
+            pts=[(r*f*math.cos(a+d),r*f*math.sin(a+d)) for f,d in ((.22,0),(.94,-.10),(.94,.42),(.22,.55))]
+            poly('blade',pts,0,.022,steel,spin,.005)
+        cyl(r*.24,.05,0,0,-.005,black,spin,.01);cyl(r*.10,.012,0,0,.046,soft,spin,.003)
+        ring=poly('ring',circle(r*1.10)+[(r*1.10,0)]+circle(r*1.0)[::-1]+[(r*1.0,0)],-.01,.05,light,rot,0)
+        fans.append(spin)
+    for i in range(14):slab(.62,.018,.30,-.33,.19,.20+i*.042,steel,None,.003)     # alette del dissipatore
+    slab(.66,.05,.32,-.33,.19,.82,black)
+    fan(-.33,.005,.48,.29)
+    slab(1.42,.32,.34,-.19,.19,-.32,shroud,None,.05)       # scheda video
+    slab(1.30,.03,.02,-.19,.015,-.19,light,None,.004)
+    for x in (-.55,.02):fan(x,.005,-.34,.135,9)
+    slab(.10,.40,.02,-.92,.02,-.32,edge)
+    text('GEFORCE',.075,(.47,-.005,-.33),mat('ink',(.7,.75,.8),.3,.4,(.6,.7,.8),.5),None,(math.pi/2,0,0))
+    slab(1.80,.46,.55,0,.12,-.80,black,None,.04)           # alimentatore
+    text('NetSkyDiver',.17,(-.35,-.165,-.80),mat('logo',(.9,.92,.95),.4,.3,(.8,.85,.9),.7),None,(math.pi/2,0,0))
+    for i,z in enumerate((.72,.56,.40)):slab(.05,.05,.04,.84,-.225,z,light,None,.008)
+    fan(.66,.33,.72,.17);fan(.66,.33,.28,.17)
+    lights((.35,.7,1))
+    target=Vector((0,0,0));direction=Vector((-.50,-1,.26)).normalized()
+    cam=bpy.data.cameras.new('c');cam.lens=85;o=link(bpy.data.objects.new('c',cam));bpy.context.scene.camera=o
+    o.location=target+direction*(2.85*85/36);o.rotation_euler=direction.to_track_quat('Z','Y').to_euler()
+    def step(k):
+        for i,spin in enumerate(fans):spin.rotation_euler=(0,0,-k/FRAMES*math.tau*2)
+        glow=next(n for n in light.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+        glow.inputs['Emission Strength'].default_value=2.4+.9*math.sin(k/FRAMES*math.tau)   # luce che respira
+    return step,264
+
+def pc0():return computer((.08,1.0,.45))
+def pc1():return computer((1.0,.55,.04))
+def pc2():return computer((1.0,.05,.06))
+
+ALL={'pc0':pc0,'pc1':pc1,'pc2':pc2,'wifi':wifi,'rete':net,'terra':earth,'cpu':cpu,'ram':ram,'disco':disk,'cpu-phenom-ii':phenom}
 for name,build in ((n,ALL[n]) for n in (os.environ.get('SOLO') or ','.join(ALL)).split(',')):
     scene=reset();step,size,*count=build();count=count[0] if count else FRAMES
     scene.render.resolution_x=scene.render.resolution_y=size

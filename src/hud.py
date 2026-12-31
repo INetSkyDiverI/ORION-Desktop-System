@@ -239,6 +239,7 @@ def draw(window,g,data,c):
             line([(384,82),(396,82)],ice,3)
             for x,m in [(0,ram),(396,disk)]:
                 ring(x+70,98,42,m.percent,mint if x==0 else peach,False)
+                holo.halo(g,x+70,98,39,mint if x==0 else peach,min(1,c['Luce']/100+.1))
                 text(x+302,21,f'{m.percent:.0f}%',21,mint if x==0 else peach)
                 text(x+128,57,f'{m.used/1e9:.1f} / {m.total/1e9:.1f} GB',24,ink if x==0 else gold)
                 line([(x+130,101),(x+345,101)],ice,6,.22)
@@ -250,16 +251,17 @@ def draw(window,g,data,c):
                 for i in range(4):line([(430,y+29+i*13),(748,y+29+i*13)],ice,1,.2)
                 peak=max(1,max(h,default=0))
                 line([(748-3.55*i,y+68-39*v/peak) for i,v in enumerate(reversed(h))],col,2)
+            holo.halo(g,350,288,68,mint,min(1,c['Luce']/100+.1))
             window.content_key,window.content=key,surface
             g=screen
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
         light=min(1,c['Luce']/100+.1)
         traffic=sum(h[-1] for h in history if h)           # KB/s: più passa roba, più corrono impulsi e LED
         kind,label=connection(dev)                         # porta Ethernet oppure antenne Wi-Fi
-        holo.draw(g,kind,350,288,68,mint,light,0 if label=='NESSUNA RETE' else 3+min(13,math.log10(1+traffic)*4))
+        holo.draw(g,kind,350,288,68,light,0 if label=='NESSUNA RETE' else 3+min(13,math.log10(1+traffic)*4))
         text(350-len(label)*4.2,361,label,14,mint)
-        holo.draw(g,'ram',70,98,39,mint,light,8)
-        holo.draw(g,'disk',466,98,40,peach,light,8)
+        holo.draw(g,'ram',70,98,39,light,8)
+        holo.draw(g,'disk',466,98,40,light,8)
     else:
         panels(window,g,c,((0,0,240,260,'CARICO CPU'),(252,0,310,260,'CORE LOGICI'),(574,0,406,260,'STATO SISTEMA')))
         tone=aqua if cpu<c['warning'][0] else amber if cpu<c['critical'][0] else (255,105,92)
@@ -272,6 +274,8 @@ def draw(window,g,data,c):
             for edge in (240,562):
                 line([(edge,130),(edge+12,130)],ice,3)
             ring(120,130,62,cpu,tone,False)
+            holo.halo(g,120,130,60,tone,min(1,c['Luce']/100+.1))
+            holo.halo(g,905,150,70,[(122,255,209),amber,(255,105,92)][min(level,2)],min(1,c['Luce']/100+.1))
             text(38,203,f'{cpu:.0f}%',25,tone)
             text(118,207,degrees(None if temp is None else round(temp,1)),19,peach)
             text(38,229,model.upper(),13,lilac,190)
@@ -286,11 +290,13 @@ def draw(window,g,data,c):
             text(600,47,['OPTIMAL','WARNING','CRITICAL'][level],28,[(140,238,191),amber,(255,105,92)][level])
             text(600,93,'UPTIME    '+up,19,gold)
             line([(601,137),(950,137)],ice,1,.5)
-            text(600,152,gpu_name,22,lilac,348)
+            text(600,152,gpu_name.replace('NVIDIA ',''),22,lilac,232)
             text(600,185,'GPU    '+degrees(gpu_temp),34,mint)
             window.content_key,window.content=key,surface
             g=screen
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
         light=min(1,c['Luce']/100+.1)
-        holo.draw(g,'cpu',120,130,60,tone,light,4+cpu/100*12)
+        holo.draw(g,'cpu',120,130,60,light,4+cpu/100*12)
+        warm=50 if temp is None else temp                  # le ventole girano più veloci col caldo
+        holo.draw(g,f'pc{min(level,2)}',905,150,66,light,6+min(10,max(0,warm-40)/4))
     return True

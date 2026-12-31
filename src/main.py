@@ -247,10 +247,13 @@ else:
             else:radar.queue_draw_area(*(int(v*radar.zoom) for v in radar_panel.DIAL_AREA))
         zoom=c['Scala']/100
         slow=2 if level>=2 else 1
-        for window,spot,every in ((windows[3],holo.area(120,130,60),slow),
-                                  (windows[2],holo.area(70,98,39),slow),(windows[2],holo.area(350,288,68),slow),(windows[2],holo.area(466,98,40),slow),
-                                  (windows[0],clock_panel.DIAL_AREA,2*slow)):
-            if beat[0]%every==0 and window.get_visible() and not hidden(window):
+        # (finestra, zona, ogni quanti battiti, sfasamento): le lente si alternano
+        for window,spot,every,shift in ((windows[3],holo.area(120,130,60),1,0),
+                                        (windows[2],holo.area(350,288,68),1,0),
+                                        (windows[2],holo.area(70,98,39),2,0),(windows[2],holo.area(466,98,40),2,0),
+                                        (windows[3],holo.area(905,150,66),2,1),
+                                        (windows[0],clock_panel.DIAL_AREA,2,1)):
+            if (beat[0]+shift)%(every*slow)==0 and window.get_visible() and not hidden(window):
                 window.queue_draw_area(*(int(v*zoom) for v in spot))
         GLib.timeout_add(55 if level>=2 else 125,animate)  # a riposo 8 volte al secondo, in allarme 18
         return False

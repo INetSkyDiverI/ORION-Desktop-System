@@ -7,7 +7,7 @@ from system_monitor import model
 
 FRAMES=48
 FOLDER=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'assets','models')
-FILES={'cpu':'cpu.png','ram':'ram.png','disk':'disco.png','earth':'terra.png','net':'rete.png','wifi':'wifi.png'}
+FILES={'cpu':'cpu.png','ram':'ram.png','disk':'disco.png','earth':'terra.png','net':'rete.png','pc0':'pc0.png','pc1':'pc1.png','pc2':'pc2.png','wifi':'wifi.png'}
 if 'Phenom' in model and os.path.exists(os.path.join(FOLDER,'cpu-phenom-ii.png')):
     FILES['cpu']='cpu-phenom-ii.png'                       # il processore vero di questo computer
 _strips={}
@@ -39,14 +39,19 @@ def blit(g,kind,cx,cy,r,turn,light):
     g.rectangle(0,0,pixels,pixels);g.clip()
     g.set_source_surface(frames,-(int(turn*count)%count)*pixels,0);g.paint_with_alpha(min(1,light));g.restore()
 
-def draw(g,kind,cx,cy,r,tone,light,speed):
-    """Il fotogramma di questo istante, con un alone del colore del riquadro; speed in fotogrammi al secondo."""
-    now=time.time()
-    last,phase=_motion.get(kind,(now,0.0))
-    phase=(phase+min(.5,max(0,now-last))*speed)%FRAMES
-    _motion[kind]=(now,phase)
+def halo(g,cx,cy,r,tone,light):
+    """Alone del colore del riquadro: va disegnato nel fondo, non a ogni fotogramma."""
     glow=cairo.RadialGradient(cx,cy,0,cx,cy,r)
     v=[c/255 for c in tone]
     glow.add_color_stop_rgba(0,*v,.30*light);glow.add_color_stop_rgba(.65,*v,.14*light);glow.add_color_stop_rgba(1,*v,0)
     g.new_path();g.arc(cx,cy,r,0,math.tau);g.set_source(glow);g.fill()
+
+def draw(g,kind,cx,cy,r,light,speed):
+    """Il fotogramma di questo istante; speed in fotogrammi al secondo."""
+    now=time.time()
+    last,phase=_motion.get(kind,(now,0.0))
+    phase=(phase+min(.5,max(0,now-last))*speed)%FRAMES
+    _motion[kind]=(now,phase)
+    if kind.startswith('pc'):                              # un solo colore di computer in memoria
+        for other in [k for k in _strips if k.startswith('pc') and k!=kind]:del _strips[other]
     blit(g,kind,cx,cy,r,phase/FRAMES,light)

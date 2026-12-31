@@ -69,7 +69,6 @@ def surface(g,width,height,scale):
 
 def globe(g,t,light):
     """La Terra, un giro ogni 18 secondi, con un filo di luce d'atmosfera."""
-    glow(g,CX,CY,45,(70,150,255),.34*light)
     holo.blit(g,'earth',CX,CY,36,t/18%1,light)
 
 def satellite(g,t,light):
@@ -88,6 +87,7 @@ def draw(g,c,t=None):
     if _face.get('key')!=key:
         s,cr=surface(g,480,174,scale)
         face(cr,float(int(t)),light)
+        glow(cr,CX,CY,45,(70,150,255),.34*light)
         _face.update(key=key,surface=s)
     g.save();g.identity_matrix();g.set_source_surface(_face['surface'],0,0);g.paint();g.restore()
     globe(g,t,light)

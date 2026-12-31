@@ -33,13 +33,18 @@ def update(monitors,canvas,active):
         if whole:sources=[(whole,ox,oy)]
         else:sources=[(p,m.x,m.y) for m in monitors if (p:=newest(m.width,m.height))]
     view['sources']=sources
+    stamp()
+
+def stamp():
+    view['stamps']=tuple((p,x,y,os.path.getmtime(p) if os.path.exists(p) else 0) for p,x,y in view['sources'])
 
 def key():
     """Cambia quando cambiano sfondo o posizione: serve a chi conserva il disegno."""
-    return (view['origin'],tuple((p,x,y,os.path.getmtime(p) if os.path.exists(p) else 0) for p,x,y in view['sources']))
+    return (view['origin'],view.get('stamps',()))
 
 def show(path,x=0,y=0):
     view['sources']=[(path,x,y)]
+    stamp()
 
 def under(g,x,y,w,h):
     """Disegna lo sfondo sfocato nella sagoma ottagonale del riquadro."""
