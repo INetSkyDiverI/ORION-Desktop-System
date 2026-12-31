@@ -83,14 +83,18 @@ def hologram(g,t,light):
     spin=t*math.tau/18
     flicker=.92+.08*math.sin(t*13)*math.sin(t*3.1)
     a=light*flicker
-    glow(g,CX,CY,r+9,(120,190,255),.42*a)
+    glow(g,CX,CY,r+9,(130,200,255),.55*a)
+    p=cairo.RadialGradient(CX-r*.35,CY-r*.4,1,CX,CY,r)    # oceano azzurro chiaro
+    for stop,c,o in ((0,(190,230,255),.80),(.55,(80,165,245),.62),(1,(45,115,215),.55)):
+        p.add_color_stop_rgba(stop,*(v/255 for v in c),o*a)
+    g.new_path();g.arc(CX,CY,r,0,math.tau);g.set_source(p);g.fill()
     curves=[[project(math.sin(q),math.cos(q),spin+k*math.pi/6+half,r) for q in (-math.pi/2+i*math.pi/12 for i in range(13))]
             for k in range(6) for half in (0,math.pi)]     # meridiani
     for deg in (-45,0,45):                                 # paralleli
         sl,cl=math.sin(math.radians(deg)),math.cos(math.radians(deg))
         curves.append([project(sl,cl,i*math.tau/24,r) for i in range(25)])
     g.set_line_width(.6)
-    for front,alpha in ((False,.09),(True,.30)):           # due soli tratti: molto più leggero
+    for front,alpha in ((False,.16),(True,.50)):           # due soli tratti: molto più leggero
         g.new_path()
         for curve in curves:
             for (x0,y0,_),(x1,y1,z) in zip(curve,curve[1:]):
@@ -104,13 +108,13 @@ def hologram(g,t,light):
         z=max(0,(n-.5)/4)
         size=.75+.55*z
         for x,y,_ in points:g.rectangle(x-size/2,y-size/2,size,size)
-        rgba(g,mix(BLUE,WHITE,z**3),(.35+.65*z if n else .16)*a);g.fill()
+        rgba(g,mix((205,235,255),WHITE,z),(.65+.35*z if n else .22)*a);g.fill()
     g.new_path();g.arc(CX,CY,r+.5,0,math.tau);rgba(g,BLUE,.55*a);g.set_line_width(.8);g.stroke()
     g.save();g.new_path();g.arc(CX,CY,r+1,0,math.tau);g.clip()    # righe di scansione da ologramma
     y=CY-r
     while y<CY+r:
         g.rectangle(CX-r-1,y+(t*5)%3,2*r+2,.8);y+=3
-    rgba(g,(6,30,62),.28);g.fill()
+    rgba(g,(6,30,62),.14);g.fill()
     band=CY-r+((t*.32)%1)*2*r
     p=cairo.LinearGradient(0,band-5,0,band+5)
     p.add_color_stop_rgba(0,.72,.88,1,0);p.add_color_stop_rgba(.5,.72,.88,1,.30*a);p.add_color_stop_rgba(1,.72,.88,1,0)
