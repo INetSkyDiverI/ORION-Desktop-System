@@ -87,6 +87,38 @@ def dial(tone,scale):
         _cache[key]=s
     return _cache[key]
 
+def dome(scale):
+    """Cupola di vetro, bassa, sopra il quadrante: disegnata una volta sola e appoggiata a ogni fotogramma."""
+    key=('cupola',round(scale,3))
+    if key not in _cache:
+        s=cairo.ImageSurface(cairo.FORMAT_ARGB32,int(WIDTH*scale)+1,int(HEIGHT*scale)+1)
+        g=cairo.Context(s);g.scale(scale,scale)
+        circle(g,CX,CY,R);g.clip()
+        # curvatura: il vetro si scurisce appena verso il bordo e poi rifrange la luce
+        p=cairo.RadialGradient(CX,CY-R*.10,0,CX,CY,R)
+        for stop,white,a in ((0,1,.035),(.45,1,.008),(.74,0,0),(.88,0,.16),(.955,1,.10),(1,1,.24)):
+            p.add_color_stop_rgba(stop,white,white,white,a)
+        g.set_source(p);g.paint()
+        # riflesso a mezzaluna in alto
+        g.save();g.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        circle(g,CX,CY,R*.93);g.clip()
+        g.rectangle(CX-R,CY-R,2*R,2*R);g.arc(CX,CY+R*.23,R*1.02,0,math.tau);g.clip()
+        p=cairo.LinearGradient(0,CY-R,0,CY-R*.30)
+        p.add_color_stop_rgba(0,.93,.98,1,.30);p.add_color_stop_rgba(1,.93,.98,1,.02)
+        g.set_source(p);g.paint();g.restore()
+        # punto di luce morbido
+        g.save();g.translate(CX-R*.46,CY-R*.50);g.rotate(-math.pi/4);g.scale(1,.48)
+        glow(g,0,0,R*.30,WHITE,.34);g.restore()
+        # controriflesso in basso a destra
+        g.set_line_cap(cairo.LINE_CAP_ROUND)
+        for width,a in ((7,.05),(3,.09),(1.1,.22)):
+            g.new_path();g.arc(CX,CY,R-6,.35,1.35);g.set_source_rgba(.85,.95,1,a);g.set_line_width(width);g.stroke()
+        g.reset_clip()
+        circle(g,CX,CY,R+1.2);g.set_source_rgba(.88,.95,1,.28);g.set_line_width(1);g.stroke()
+        g.set_operator(cairo.OPERATOR_DEST_IN);g.set_source_rgba(0,0,0,.65);g.paint()   # effetto discreto
+        _cache[key]=s
+    return _cache[key]
+
 def layer(name,key,scale,paint):
     """Ridisegna uno strato solo quando cambia la sua chiave."""
     old=_cache.get(name)
@@ -122,6 +154,7 @@ def draw(g,state,c,scale):
     stamp(g,column[1],scale)
     areas[:]=column[2]
     if paused:                                             # quadrante fermo, con il segno di pausa
+        stamp(g,dome(scale),scale)
         for dx in (-17,5):
             pill(g,CX+dx,CY-24,12,48,3);rgba(g,WHITE,.75*light);g.fill()
         return
@@ -175,6 +208,7 @@ def draw(g,state,c,scale):
         if len(shown)>=14:break
     glow(g,CX,CY,15+4*beat,tone,.75)
     circle(g,CX,CY,3.4);rgba(g,WHITE);g.fill()
+    stamp(g,dome(scale),scale)                             # la cupola sta sopra fascio e indirizzi
 
 def status(g,state,now,beat,level):
     """Stato, contatori ed elenco; restituisce le zone cliccabili."""
