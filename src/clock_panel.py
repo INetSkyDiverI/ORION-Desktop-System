@@ -1,5 +1,6 @@
-"""Orologio orbitale dell'HUD: globo olografico, satellite dei secondi e rotta del giorno."""
+"""Orologio orbitale dell'HUD: la Terra che gira, satellite dei secondi e rotta del giorno."""
 import math,random,time,datetime,cairo,gi
+import holo
 gi.require_version('Pango','1.0')
 gi.require_version('PangoCairo','1.0')
 from gi.repository import Pango,PangoCairo
@@ -45,82 +46,6 @@ def neon(g,cx,y,value,height,spacing,tone,light):
     write(g,cx,y,value,height,spacing,tone,2.0,light)
     write(g,cx,y,value,height,spacing,WHITE,.7,.8*light)
 
-# continenti in breve: contorni (longitudine, latitudine) trasformati in punti luminosi
-LANDS=[[(float(a),float(b)) for a,b in (q.split(',') for q in p.split())] for p in (
- '-168,66 -156,71 -125,70 -95,69 -82,73 -62,60 -55,52 -67,45 -76,35 -81,25 -90,29 -97,26 -97,17 -83,9 -105,20 -115,30 -124,40 -130,55 -150,60 -165,55',
- '-78,9 -60,11 -50,0 -35,-6 -39,-15 -48,-26 -58,-36 -65,-43 -69,-53 -75,-48 -71,-33 -71,-18 -81,-5',
- '-55,60 -42,60 -20,70 -18,80 -35,83 -60,81 -70,77',
- '-17,15 -16,28 -6,36 10,37 20,31 32,31 35,27 43,12 51,11 40,-4 40,-15 33,-28 20,-35 12,-18 9,4 -8,4',
- '-10,36 -9,44 -2,48 -5,50 -5,58 6,59 5,62 15,69 28,71 45,68 70,73 105,77 140,73 180,68 180,65 162,60 156,51 142,54 135,43 126,35 122,30 108,21 106,9 99,8 98,16 90,22 80,8 73,20 66,25 57,25 52,30 48,30 57,19 45,13 35,28 36,36 27,37 23,40 18,40 14,45 8,44 0,40',
- '113,-22 122,-17 131,-12 137,-12 142,-11 146,-19 153,-27 150,-37 140,-38 131,-31 115,-34',
- '130,32 141,36 142,45 140,42 132,35', '-6,50 2,52 -2,58 -6,57', '95,5 106,-6 119,-9 118,5 105,2', '130,-1 150,-6 147,-10 134,-3',
- '44,-12 50,-15 46,-25')]
-
-def on_land(lon,lat):
-    inside=False
-    for poly in LANDS:
-        for (x1,y1),(x2,y2) in zip(poly,poly[1:]+poly[:1]):
-            if (y1>lat)!=(y2>lat) and lon<x1+(x2-x1)*(lat-y1)/(y2-y1):inside=not inside
-    return inside
-
-POINTS=[]                                                  # (sin, cos) della latitudine e longitudine in radianti
-for lat in range(-56,81,6):
-    step=6/max(.25,math.cos(math.radians(lat)))
-    for i in range(int(360/step)):
-        lon=-180+i*step
-        if on_land(lon,lat):POINTS.append((math.sin(math.radians(lat)),math.cos(math.radians(lat)),math.radians(lon)))
-
-TILT=math.radians(20)
-
-def project(sl,cl,lon,r):
-    x,y,z=cl*math.sin(lon),sl,cl*math.cos(lon)
-    y,z=y*math.cos(TILT)-z*math.sin(TILT),y*math.sin(TILT)+z*math.cos(TILT)
-    return CX+x*r,CY-y*r,z
-
-def hologram(g,t,light):
-    """Globo olografico che gira: un giro ogni 18 secondi."""
-    r=29
-    spin=t*math.tau/18
-    flicker=.92+.08*math.sin(t*13)*math.sin(t*3.1)
-    a=light*flicker
-    glow(g,CX,CY,r+9,(130,200,255),.55*a)
-    p=cairo.RadialGradient(CX-r*.35,CY-r*.4,1,CX,CY,r)    # oceano azzurro chiaro
-    for stop,c,o in ((0,(190,230,255),.80),(.55,(80,165,245),.62),(1,(45,115,215),.55)):
-        p.add_color_stop_rgba(stop,*(v/255 for v in c),o*a)
-    g.new_path();g.arc(CX,CY,r,0,math.tau);g.set_source(p);g.fill()
-    curves=[[project(math.sin(q),math.cos(q),spin+k*math.pi/6+half,r) for q in (-math.pi/2+i*math.pi/12 for i in range(13))]
-            for k in range(6) for half in (0,math.pi)]     # meridiani
-    for deg in (-45,0,45):                                 # paralleli
-        sl,cl=math.sin(math.radians(deg)),math.cos(math.radians(deg))
-        curves.append([project(sl,cl,i*math.tau/24,r) for i in range(25)])
-    g.set_line_width(.6)
-    for front,alpha in ((False,.16),(True,.50)):           # due soli tratti: molto più leggero
-        g.new_path()
-        for curve in curves:
-            for (x0,y0,_),(x1,y1,z) in zip(curve,curve[1:]):
-                if (z>0)==front:g.move_to(x0,y0);g.line_to(x1,y1)
-        rgba(g,BLUE,alpha*a);g.stroke()
-    levels=[[],[],[],[],[]]                                # punti raggruppati per luminosità
-    for sl,cl,lon in POINTS:                               # terre emerse: davanti accese, dietro trasparenti
-        x,y,z=project(sl,cl,lon+spin,r)
-        levels[1+min(3,int(z*4)) if z>0 else 0].append((x,y,z))
-    for n,points in enumerate(levels):
-        z=max(0,(n-.5)/4)
-        size=.75+.55*z
-        for x,y,_ in points:g.rectangle(x-size/2,y-size/2,size,size)
-        rgba(g,mix((205,235,255),WHITE,z),(.65+.35*z if n else .22)*a);g.fill()
-    g.new_path();g.arc(CX,CY,r+.5,0,math.tau);rgba(g,BLUE,.55*a);g.set_line_width(.8);g.stroke()
-    g.save();g.new_path();g.arc(CX,CY,r+1,0,math.tau);g.clip()    # righe di scansione da ologramma
-    y=CY-r
-    while y<CY+r:
-        g.rectangle(CX-r-1,y+(t*5)%3,2*r+2,.8);y+=3
-    rgba(g,(6,30,62),.14);g.fill()
-    band=CY-r+((t*.32)%1)*2*r
-    p=cairo.LinearGradient(0,band-5,0,band+5)
-    p.add_color_stop_rgba(0,.72,.88,1,0);p.add_color_stop_rgba(.5,.72,.88,1,.30*a);p.add_color_stop_rgba(1,.72,.88,1,0)
-    g.set_source(p);g.rectangle(CX-r-1,band-5,2*r+2,10);g.fill()
-    g.restore()
-
 def dial(g,t,now,light):
     seconds=t%60
     glow(g,CX,CY,R+6,(40,120,190),.20)
@@ -134,8 +59,6 @@ def dial(g,t,now,light):
         rgba(g,tone if lit else ICE,(1 if lit else .22)*light);g.set_line_width(2 if long else 1.4);g.stroke()
     g.set_dash([1.5,4]);g.new_path();g.arc(CX,CY,39,0,math.tau);rgba(g,SKY,.34*light);g.set_line_width(1);g.stroke();g.set_dash([])
 
-FRAMES=90                                                  # un giro in 18 secondi, 5 fotogrammi al secondo
-_frames={}
 _face={}
 
 def surface(g,width,height,scale):
@@ -144,21 +67,10 @@ def surface(g,width,height,scale):
     cr=cairo.Context(s);cr.scale(scale,scale)
     return s,cr
 
-def stamp(g,s,x,y,scale):
-    g.save();g.translate(x,y);g.scale(1/scale,1/scale);g.set_source_surface(s,0,0);g.paint();g.restore()
-
-def globe(g,t,light,scale):
-    """Il fotogramma del globo per questo istante, calcolato solo la prima volta."""
-    index=int(t/18*FRAMES)%FRAMES
-    key=(round(scale,3),round(light,2))
-    if _frames.get('key')!=key:_frames.clear();_frames['key']=key
-    half=29+10
-    if index not in _frames:
-        s,cr=surface(g,2*half,2*half,scale)
-        cr.translate(half-CX,half-CY)
-        hologram(cr,index*18/FRAMES,light)
-        _frames[index]=s
-    stamp(g,_frames[index],CX-half,CY-half,scale)
+def globe(g,t,light):
+    """La Terra, un giro ogni 18 secondi, con un filo di luce d'atmosfera."""
+    glow(g,CX,CY,45,(70,150,255),.34*light)
+    holo.blit(g,'earth',CX,CY,36,t/18%1,light)
 
 def satellite(g,t,light):
     s=t%60/60*math.tau-math.pi/2                           # satellite dei secondi con la scia
@@ -178,7 +90,7 @@ def draw(g,c,t=None):
         face(cr,float(int(t)),light)
         _face.update(key=key,surface=s)
     g.save();g.identity_matrix();g.set_source_surface(_face['surface'],0,0);g.paint();g.restore()
-    globe(g,t,light,scale)
+    globe(g,t,light)
     satellite(g,t,light)
 
 def face(g,t,light):

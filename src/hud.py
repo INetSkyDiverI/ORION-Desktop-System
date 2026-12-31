@@ -1,5 +1,5 @@
 from orion_type import write,wordmark
-import glass,clock_panel
+import glass,clock_panel,holo
 import datetime,math,cairo,gi
 from functools import lru_cache
 from io import BytesIO
@@ -8,7 +8,7 @@ gi.require_version('PangoCairo','1.0')
 from gi.repository import Pango,PangoCairo
 from calendar_manager import aggiorna
 from network_monitor import history
-from system_monitor import host,kernel,distro
+from system_monitor import host,kernel,distro,model
 ice=(185,209,229)
 ink=(246,249,250)
 amber=(255,190,115)
@@ -103,7 +103,7 @@ def draw(window,g,data,c):
         color(rgb)
         g.move_to(x,y)
         PangoCairo.show_layout(g,layout)
-    def ring(x,y,r,value,tone):
+    def ring(x,y,r,value,tone,label=True):
         for v,col in [(100,(42,61,79)),(value,tone)]:
             color(col)
             g.set_line_width(7)
@@ -113,8 +113,9 @@ def draw(window,g,data,c):
         for i in range(24):
             a=i*math.pi/12
             line([(x+math.cos(a)*f,y+math.sin(a)*f) for f in (r+7,r+12)],ice,1,.65)
-        height=21 if r>50 else 14
-        write(g,x,y-height/2,f'{value:.0f}%',height,4,tone)
+        if label:
+            height=21 if r>50 else 14
+            write(g,x,y-height/2,f'{value:.0f}%',height,4,tone)
     def degrees(v):return 'N/D' if v is None else f'{v:g} °C'
     def beam(points):
         line(points,(3,15,27),7,.8)
@@ -229,36 +230,65 @@ def draw(window,g,data,c):
         wordmark(g)
     elif window.kind==2:
         panels(window,g,c,((0,0,384,158,'MEMORIA RAM'),(396,0,384,158,'DISCO   /'),(263,170,517,229,'RETE    /    '+dev)))
-        line([(384,82),(396,82)],ice,3)
-        for x,m in [(0,ram),(396,disk)]:
-            ring(x+68,92,37,m.percent,mint if x==0 else peach)
-            text(x+128,57,f'{m.used/1e9:.1f} / {m.total/1e9:.1f} GB',24,ink if x==0 else gold)
-            line([(x+130,101),(x+345,101)],ice,6,.22)
-            line([(x+130,101),(x+130+2.15*m.percent,101)],ice,6)
-            text(x+129,110,f'Liberi {m.free/1e9:.1f} GB',16,sky if x==0 else lilac)
-        for h,y,name,col in zip(history,[221,301],['RX','TX'],[(77,242,142),(255,85,87)]):
-            value='N/D' if not h else (f'{h[-1]/1000:.2f} MB/s' if h[-1]>=1000 else f'{h[-1]:.1f} KB/s')
-            text(292,y,name+'     '+value,18,col)
-            for i in range(4):line([(292,y+29+i*13),(748,y+29+i*13)],ice,1,.2)
-            peak=max(1,max(h,default=0))
-            line([(748-5*i,y+68-39*v/peak) for i,v in enumerate(reversed(h))],col,2)
+        screen=g
+        scale=g.get_matrix().xx
+        key=(id(data),scale,c['Luce'])
+        if getattr(window,'content_key',None)!=key:
+            surface=screen.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,math.ceil(780*scale),math.ceil(399*scale))
+            g=cairo.Context(surface);g.scale(scale,scale)
+            line([(384,82),(396,82)],ice,3)
+            for x,m in [(0,ram),(396,disk)]:
+                ring(x+70,98,42,m.percent,mint if x==0 else peach,False)
+                text(x+302,21,f'{m.percent:.0f}%',21,mint if x==0 else peach)
+                text(x+128,57,f'{m.used/1e9:.1f} / {m.total/1e9:.1f} GB',24,ink if x==0 else gold)
+                line([(x+130,101),(x+345,101)],ice,6,.22)
+                line([(x+130,101),(x+130+2.15*m.percent,101)],ice,6)
+                text(x+129,110,f'Liberi {m.free/1e9:.1f} GB',16,sky if x==0 else lilac)
+            for h,y,name,col in zip(history,[221,301],['RX','TX'],[(77,242,142),(255,85,87)]):
+                value='N/D' if not h else (f'{h[-1]/1000:.2f} MB/s' if h[-1]>=1000 else f'{h[-1]:.1f} KB/s')
+                text(430,y,name+'     '+value,18,col)
+                for i in range(4):line([(430,y+29+i*13),(748,y+29+i*13)],ice,1,.2)
+                peak=max(1,max(h,default=0))
+                line([(748-3.55*i,y+68-39*v/peak) for i,v in enumerate(reversed(h))],col,2)
+            window.content_key,window.content=key,surface
+            g=screen
+        g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
+        light=min(1,c['Luce']/100+.1)
+        traffic=sum(h[-1] for h in history if h)           # KB/s: più passa roba, più corrono impulsi e LED
+        holo.draw(g,'net',350,292,72,mint,light,3+min(13,math.log10(1+traffic)*4))
+        holo.draw(g,'ram',70,98,39,mint,light,8)
+        holo.draw(g,'disk',466,98,40,peach,light,8)
     else:
         panels(window,g,c,((0,0,240,260,'CARICO CPU'),(252,0,310,260,'CORE LOGICI'),(574,0,406,260,'STATO SISTEMA')))
-        for edge in (240,562):
-            line([(edge,130),(edge+12,130)],ice,3)
-        ring(120,130,62,cpu,aqua if cpu<c['warning'][0] else amber if cpu<c['critical'][0] else (255,105,92))
-        text(64,211,'CPU   '+degrees(None if temp is None else round(temp,1)),19,peach)
-        for i,v in enumerate(cores):
-            y=52+166*i/max(1,len(cores)-1)
-            text(278,y,f'Core {i}',16,sky)
-            line([(342,y+12),(480,y+12)],ice,5,.22)
-            percent=round(v)
-            tone=core_color(percent,c['warning'][0])
-            line([(342,y+12),(342+1.38*v,y+12)],tone,6)
-            text(493,y,f'{percent}%',16,tone)
-        text(600,47,['OPTIMAL','WARNING','CRITICAL'][level],28,[(140,238,191),amber,(255,105,92)][level])
-        text(600,93,'UPTIME    '+up,19,gold)
-        line([(601,137),(950,137)],ice,1,.5)
-        text(600,152,gpu_name,22,lilac,348)
-        text(600,185,'GPU    '+degrees(gpu_temp),34,mint)
+        tone=aqua if cpu<c['warning'][0] else amber if cpu<c['critical'][0] else (255,105,92)
+        screen=g
+        scale=g.get_matrix().xx
+        key=(id(data),scale,c['Luce'])
+        if getattr(window,'content_key',None)!=key:
+            surface=screen.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,math.ceil(980*scale),math.ceil(260*scale))
+            g=cairo.Context(surface);g.scale(scale,scale)
+            for edge in (240,562):
+                line([(edge,130),(edge+12,130)],ice,3)
+            ring(120,130,62,cpu,tone,False)
+            text(38,203,f'{cpu:.0f}%',25,tone)
+            text(118,207,degrees(None if temp is None else round(temp,1)),19,peach)
+            text(38,229,model.upper(),13,lilac,190)
+            for i,v in enumerate(cores):
+                y=52+166*i/max(1,len(cores)-1)
+                text(278,y,f'Core {i}',16,sky)
+                line([(342,y+12),(480,y+12)],ice,5,.22)
+                percent=round(v)
+                tone=core_color(percent,c['warning'][0])
+                line([(342,y+12),(342+1.38*v,y+12)],tone,6)
+                text(493,y,f'{percent}%',16,tone)
+            text(600,47,['OPTIMAL','WARNING','CRITICAL'][level],28,[(140,238,191),amber,(255,105,92)][level])
+            text(600,93,'UPTIME    '+up,19,gold)
+            line([(601,137),(950,137)],ice,1,.5)
+            text(600,152,gpu_name,22,lilac,348)
+            text(600,185,'GPU    '+degrees(gpu_temp),34,mint)
+            window.content_key,window.content=key,surface
+            g=screen
+        g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
+        light=min(1,c['Luce']/100+.1)
+        holo.draw(g,'cpu',120,130,60,tone,light,4+cpu/100*12)
     return True

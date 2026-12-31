@@ -42,6 +42,15 @@ Il riquadro dell'ora ha un globo terrestre olografico che gira, un satellite con
 
 Fondi dei riquadri, faccia dell'orologio e fotogrammi del globo sono preparati una volta e conservati nel server grafico; lo sfondo sfocato è tenuto a un quarto di risoluzione e la memoria liberata torna al sistema. Misurato su un desktop a due monitor Full HD con un processore a 6 core: processore dell'HUD da circa 8% a 3% di un core, carico di Xorg dimezzato, memoria residente da 190 a 105 MB. CPU, core, RAM, disco e rete si aggiornano ogni 2 secondi.
 
+## Componenti 3D, Terra e notizie (0.7.0)
+
+- **Ora locale:** la Terra che gira, con continenti dalle immagini NASA *Blue Marble* (pubblico dominio), nuvole e atmosfera.
+- **CPU, RAM e disco:** processore, banco di memoria con luci RGB e hard disk aperto, modellati in 3D. Il processore gira più veloce sotto carico; su un Phenom II compare il chip AM3 vero, con i suoi 938 piedini.
+- **Rete:** una porta Ethernet con il cavo inserito; i LED lampeggiano e gli impulsi lungo il cavo corrono più veloci quando c'è traffico.
+- **Notizie ANSA:** tra il riquadro della rete e il calendario, gli ultimi cinque titoli del feed RSS pubblico (per uso personale), riletto ogni 10 minuti. Un clic apre l'articolo nel browser. È l'unico collegamento a Internet fatto dall'HUD.
+
+I fotogrammi sono resi in anticipo con Blender (`scripts/modelli.py`): animarli costa solo una copia. I nomi dei prodotti appartengono ai rispettivi proprietari.
+
 ## NetSkyRadar
 
 Sta in basso, tra la scheda astronomica e il calendario; su un monitor singolo sotto il riquadro di rete. Se non c'è spazio non compare. È verde (protetto), giallo (scansione) o rosso (attacco) e annuncia a voce la scansione, l'attacco e il ritorno al verde.

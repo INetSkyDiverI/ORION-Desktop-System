@@ -30,7 +30,14 @@ if control:
     center.open_center()
 else:
     windows=[]
-    import threat_monitor,radar_panel,radar_detail,radar_siren,glass,clock_panel
+    import threat_monitor,radar_panel,radar_detail,radar_siren,glass,clock_panel,holo,news_panel
+    news=news_panel.Feed().start()
+    try:
+        gi.require_version('Wnck','3.0')
+        from gi.repository import Wnck
+        desktop=Wnck.Screen.get_default()
+    except (ImportError,ValueError):desktop=None
+    covered=[]                                             # finestre a schermo intero: sotto non si anima
     siren=radar_siren.Siren()
     radar_panel.siren_on=siren.enabled
     threats=threat_monitor.Monitor().start()
@@ -43,12 +50,26 @@ else:
         if w.kind==8:
             radar_panel.draw(g,threats.snapshot(),c,w.zoom)
             return True
-        return hud.draw(w,g,data,c)
+        if w.kind==9:
+            news_panel.draw(w,g,news.snapshot(),c,w.zoom)
+            return True
+        return hud.draw(w,g,getattr(w,'data',data),c)
     ticks=[0]
+    def fullscreen():
+        if desktop is None:return []
+        desktop.force_update()
+        space=desktop.get_active_workspace()
+        return [w.get_geometry() for w in desktop.get_windows()
+                if w.is_fullscreen() and not w.is_minimized() and space and w.is_on_workspace(space)]
+    def hidden(window):
+        """Vero se una finestra a schermo intero lo copre del tutto."""
+        x,y=window.get_position();w,h=window.get_size()
+        return any(a<=x and b<=y and x+w<=a+cw and y+h<=b+ch for a,b,cw,ch in covered)
     def tick():
         global data,c
         ticks[0]+=1
         if ticks[0]%20==5:trim(0)
+        covered[:]=fullscreen()
         c=load()
         if not preview:
             try:refresh(c)
@@ -91,7 +112,9 @@ else:
             w.move(x,y)
             w.set_visible(c['HUD'] if w.kind!=7 else active and c['Calendario'])
             if w.kind in (1,7):redraw(w,a,b,time.strftime('%x'))     # nome del sistema e calendario non cambiano
-            elif w.kind==0 or ticks[0]%2==0 or not hasattr(w,'layer'):w.queue_draw()   # misure ogni 2 secondi
+            elif w.kind==0 or ticks[0]%2==0 or not hasattr(w,'layer'):       # misure ogni 2 secondi
+                w.data=data
+                w.queue_draw()
         for w,(left,right) in zip(windows[4:6],[(0,1),(1,2)]):
             x,y,a,_=boxes[left]
             end,z,_,_=boxes[right]
@@ -140,6 +163,20 @@ else:
             zoom=a/radar_panel.WIDTH
             place=(x,y+b+int(8*scale))
             if place[1]+radar_panel.HEIGHT*zoom>cal_y:zoom=0
+        # notizie: nello spazio libero a destra, tra il riquadro della rete e il calendario
+        paper=windows[9]
+        _,net_y,_,net_h=boxes[2]
+        gap=int(14*scale)
+        top=net_y+net_h+gap
+        size=min(boxes[4][2]/news_panel.WIDTH,(cal_y-gap-top)/news_panel.HEIGHT)
+        paper.set_visible(bool(c['HUD']) and size>=.6*scale)
+        if paper.get_visible():
+            pw,ph=int(news_panel.WIDTH*size),int(news_panel.HEIGHT*size)
+            paper.zoom=size
+            paper.resize(pw,ph)
+            paper.move(cal_x+boxes[4][2]-pw,top+(cal_y-gap-top-ph)//2)
+            state=news.snapshot()
+            redraw(paper,pw,ph,news.version,news_panel.highlighted(state),time.strftime('%x'))
         show=c['HUD'] and zoom>0
         radar.set_visible(show)
         if show:
@@ -150,7 +187,7 @@ else:
             state=threats.snapshot()
             redraw(radar,rw,rh,state['level'],state.get('paused'),state.get('ready'),state.get('sensor'),radar_panel.summary(state),radar_panel.pending(),radar_panel.siren_on,int(time.time())//30)
         return True
-    for i in range(9):
+    for i in range(10):
         w=Gtk.Window()
         w.kind=i
         w.set_visual(w.get_screen().get_rgba_visual())
@@ -163,9 +200,16 @@ else:
         w.stick()
         w.connect('draw',render)
         w.realize()
-        w.get_window().set_pass_through(i!=8)                 # il radar riceve i clic
+        w.get_window().set_pass_through(i not in (8,9))       # radar e notizie ricevono i clic
         windows.append(w)
-    windows[8].zoom=1
+    windows[8].zoom=windows[9].zoom=1
+    def read_news(w,event):
+        link=news_panel.link_at(news.snapshot(),event.x/w.zoom,event.y/w.zoom)
+        if event.button==1 and link:news_panel.open_link(link)
+        return True
+    windows[9].add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    windows[9].connect('button-press-event',read_news)
+    windows[9].get_window().set_cursor(Gdk.Cursor.new_from_name(windows[9].get_display(),'pointer'))
     def click(w,event):
         state=threats.snapshot()
         # fuori da un indirizzo preciso si apre l'evento più recente
@@ -191,23 +235,26 @@ else:
     windows[8].get_window().set_cursor(Gdk.Cursor.new_from_name(windows[8].get_display(),'pointer'))
     tick()
     GLib.timeout_add(1000,tick)
-    def orbit():
-        clock=windows[0]                                   # il satellite dei secondi scorre fluido
-        if clock.get_visible():
-            zoom=c['Scala']/100
-            clock.queue_draw_area(*(int(v*zoom) for v in clock_panel.DIAL_AREA))
-        return True
-    GLib.timeout_add(200,orbit)
-    def sweep():
+    beat=[0]
+    def animate():
+        """Un solo timer per tutte le animazioni: meno risvegli del processore."""
+        beat[0]+=1
         radar=windows[8]
         level=0
-        if radar.get_visible() and not threats.paused:     # in pausa basta una volta al secondo
+        if radar.get_visible() and not threats.paused and not hidden(radar):
             level=threats.snapshot()['level']
             if level>=2:radar.queue_draw()
             else:radar.queue_draw_area(*(int(v*radar.zoom) for v in radar_panel.DIAL_AREA))
-        GLib.timeout_add(55 if level>=2 else 125,sweep)    # a riposo 8 fotogrammi al secondo, in allarme 18
+        zoom=c['Scala']/100
+        slow=2 if level>=2 else 1
+        for window,spot,every in ((windows[3],holo.area(120,130,60),slow),
+                                  (windows[2],holo.area(70,98,39),slow),(windows[2],holo.area(350,292,72),slow),(windows[2],holo.area(466,98,40),slow),
+                                  (windows[0],clock_panel.DIAL_AREA,2*slow)):
+            if beat[0]%every==0 and window.get_visible() and not hidden(window):
+                window.queue_draw_area(*(int(v*zoom) for v in spot))
+        GLib.timeout_add(55 if level>=2 else 125,animate)  # a riposo 8 volte al secondo, in allarme 18
         return False
-    sweep()
+    animate()
     if preview:
         def capture():
             from PIL import Image

@@ -11,7 +11,7 @@ def read(cfg):
     up=int(time.time()-psutil.boot_time())
     return cores,cpu,ram,disk,temp,level,f'{up//86400}g {up//3600%24:02}:{up//60%60:02}'
 
-import platform,subprocess
+import platform,re,subprocess
 from concurrent.futures import ThreadPoolExecutor
 host=platform.node()
 kernel=platform.system()+' '+platform.release()
@@ -22,6 +22,15 @@ def distro_name():                                          # Python 3.9 (Slackw
         return values.get('PRETTY_NAME','Linux').strip('"\'')
     except OSError:return 'Linux'
 distro=distro_name()
+def processor():
+    """Nome del processore di questo computer, senza sigle di contorno."""
+    try:
+        with open('/proc/cpuinfo',encoding='utf-8') as f:
+            name=next(line.split(':',1)[1] for line in f if line.startswith('model name'))
+    except (OSError,StopIteration):return ''
+    name=re.sub(r'\((tm|r)\)|@.*|\b(AMD|Intel|CPU|Processor|\d+-Core|with .*)\b',' ',name,flags=re.I)
+    return ' '.join(name.split())
+model=processor()
 worker=ThreadPoolExecutor(max_workers=1)
 pending=None
 asked=0
