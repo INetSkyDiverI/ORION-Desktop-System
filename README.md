@@ -185,3 +185,7 @@ CPU, RAM, spazio su /, temperature e traffico di rete sono campionati ogni secon
     xvfb-run -a -s '-screen 0 1920x1080x24' /usr/bin/python3 src/main.py --preview
 
 L'anteprima produce Anteprima.png con dati del computer locale. Xvfb richiede i pacchetti xvfb e xauth. Verificare le licenze delle risorse prima di una redistribuzione pubblica.
+
+## Licenza
+
+Il codice è distribuito con licenza [MIT](LICENSE). Le risorse di terzi restano soggette alle loro licenze: mappe dei pianeti di Solar System Scope (CC BY 4.0), dati meteo di Open-Meteo (CC BY 4.0), immagini NASA e catalogo astronomico secondo le rispettive condizioni.
