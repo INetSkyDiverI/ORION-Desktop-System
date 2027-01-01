@@ -504,6 +504,81 @@ ICONS = {
     'cartella-spazio': folder((235, 150, 15), e_delta), 'cartella-video': folder(ORA, e_play),
     'cartella-lavoro': folder(TAN, e_brief), 'cartella-nmap': folder(TEAL, e_net),
 }
+
+# ---------------------------------------------------------------- menu e dock
+def m_mail():
+    box(6, 22, 94, 80, mat(WHITE), -.12, .12, r=7, bevel=.06)
+    tube([(11, 28), (50, 56), (89, 28)], 5, mat(SKY), .15)
+    for a, b in (((11, 74), (38, 49)), ((89, 74), (62, 49))):
+        tube([a, b], 2.5, mat(ICE), .14)
+    ball(86, 24, 11, mat(RED), .2)
+
+
+def m_search():
+    tube([(60, 60), (88, 88)], 13, mat(ORA), 0)
+    ring(42, 42, 29, 10, mat(STEEL, 'metal'), .04)
+    disc(42, 42, 27, mat((60, 180, 255), 'gloss'), -.06, .04, .02)
+    tube([(28, 36), (34, 28), (44, 25)], 4, mat(WHITE, 'glow'), .1)
+
+
+def m_desktop():
+    box(4, 10, 96, 76, mat(STEEL, 'metal'), -.2, .08, r=8, bevel=.05)
+    box(10, 16, 90, 70, mat((30, 120, 235)), .06, .1, r=3, bevel=.008)
+    for x, y, c in ((22, 28, AMB), (22, 44, GRN), (22, 60, RED)):
+        box(x - 5, y - 5, x + 5, y + 5, mat(c), .1, .17, r=2, bevel=.015)
+    tube([(50, 78), (50, 90)], 9, mat(STEEL, 'metal'), -.08)
+    box(27, 88, 73, 95, mat(STEEL, 'metal'), -.4, .3, r=3)
+
+
+def m_info():
+    disc(50, 50, 46, mat(SKY), -.15, .15, .09)
+    ball(50, 27, 8, mat(WHITE), .22)
+    box(43, 41, 57, 78, mat(WHITE), .14, .28, r=6, bevel=.05)
+
+
+def m_tools():
+    tube([(24, 82), (62, 44)], 13, mat(STEEL, 'metal'), 0)
+    ring(70, 34, 18, 11, mat(STEEL, 'metal'), 0, -5, 275)
+    tube([(20, 20), (50, 50)], 5, mat((220, 225, 232), 'metal'), .2)
+    tube([(54, 54), (82, 82)], 14, mat(RED), .2)
+
+
+def m_chip():
+    for i in range(5):
+        p = 26 + i * 12
+        for a, b in (((p, 8), (p, 24)), ((p, 76), (p, 92)), ((8, p), (24, p)), ((76, p), (92, p))):
+            tube([a, b], 4.5, mat(GOLD, 'metal'), 0)
+    box(20, 20, 80, 80, mat((30, 38, 52)), -.14, .14, r=5)
+    box(33, 33, 67, 67, mat(AQUA, 'glow'), .12, .17, r=3)
+    disc(28, 28, 3, mat(WHITE), .12, .18, .01)
+
+
+def m_science():
+    slab([(38, 12), (62, 12), (60, 38), (88, 84), (82, 93), (18, 93), (12, 84), (40, 38)], mat((200, 225, 245), 'glass'), -.14, .14, .06)
+    slab([(29, 60), (71, 60), (85, 83), (80, 89), (20, 89), (15, 83)], mat(GRN, 'glow'), .14, .17, .01)
+    tube([(34, 11), (66, 11)], 7, mat(STEEL, 'metal'), 0)
+    for x, y, r in ((44, 49, 4), (55, 37, 3), (50, 27, 2.5)):
+        ball(x, y, r, mat(GRN, 'glow'), .22)
+
+
+def m_other():
+    for x, c in ((17, SKY), (50, VIO), (83, PINK)):
+        ball(x, 50, 14, mat(c))
+
+
+def m_logout():
+    box(12, 6, 62, 94, mat(TAN), -.18, .06, r=4)
+    ball(50, 52, 4.5, mat(GOLD, 'metal'), .14)
+    tube([(44, 50), (86, 50)], 12, mat(RED), .25)
+    slab([(76, 31), (97, 50), (76, 69)], mat(RED), .16, .34, .035)
+
+
+MENU = {'m-mail': m_mail, 'm-cerca': m_search, 'm-scrivania': m_desktop, 'm-info': m_info, 'm-accessori': m_tools,
+        'm-chip': m_chip, 'm-scienza': m_science, 'm-altro': m_other, 'm-esci': m_logout, 'm-sviluppo': e_code,
+        'm-grafica': e_image, 'm-musica': e_note, 'm-sistema': e_gear, 'm-ufficio': e_brief}
+ICONS.update(MENU)
+
+
 FRONTALI = {'capodanno', 'suno', 'neve'}
 
 

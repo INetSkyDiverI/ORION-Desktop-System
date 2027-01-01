@@ -7,7 +7,7 @@ case "$ID ${ID_LIKE:-}" in
 *debian*)
     apt-get update
     apt-get install -y python3 python3-gi python3-gi-cairo python3-cairo python3-pil python3-psutil gir1.2-gtk-3.0 gir1.2-pango-1.0 \
-        xfconf xfdesktop4 x11-xserver-utils x11-utils xdg-user-dirs fonts-noto-core fonts-jetbrains-mono fonts-dejavu-core iproute2 ;;
+        xfconf xfdesktop4 libglib2.0-bin gtk-update-icon-cache x11-xserver-utils x11-utils xdg-user-dirs fonts-noto-core fonts-jetbrains-mono fonts-dejavu-core iproute2 ;;
 *arch*)
     pacman -Syu --needed --noconfirm python python-gobject python-cairo python-pillow python-psutil gtk3 pango \
         xfconf xfdesktop xorg-xrandr xorg-xprop xdg-user-dirs noto-fonts ttf-jetbrains-mono ttf-dejavu iproute2 ;;

@@ -2,6 +2,38 @@
 
 HUD locale per **XFCE con X11, compositing e xfdesktop**, per Debian 12, Arch Linux e Slackware 15. GTK 3, Cairo, Python 3 e psutil. Include 14 sfondi panoramici, Calendario Terrestre, telemetria, logo NetSkyDiver, scheda astronomica sincronizzata, riquadri in vetro smerigliato e **NetSkyRadar**, il radar che avvisa di scansioni e attacchi. Nessun servizio cloud necessario.
 
+## Installazione completa: HUD, sfondi, tema e icone (1.0.0)
+
+Serve XFCE su X11 (4.16 o successivo). Su Debian 12, Arch Linux o Slackware 15, come utente normale dentro la sessione grafica:
+
+```sh
+git clone https://github.com/INetSkyDiverI/ORION-Desktop-System.git
+cd ORION-Desktop-System
+sudo sh scripts/dipendenze.sh
+bash scripts/installa-tutto.sh
+```
+
+Per togliere tutto e tornare al tema, alle icone e allo sfondo di prima:
+
+```sh
+bash scripts/rimuovi-tutto.sh
+```
+
+![Tema ORION: icone, menu e dock](docs/screenshots/tema.jpg)
+
+Cosa installa:
+
+- **HUD ORION** con avvio all'accesso.
+- **14 sfondi** che cambiano ogni 5 minuti, composti sulla misura di ogni schermo.
+- **Icone 3D** nella cornice dei riquadri (`--senza-cornice` per averle libere).
+- **Menu e barre** in vetro, con angoli tagliati e linee bianche in alto a sinistra e in basso a destra; teschio 3D sul pulsante del menu.
+
+Solo il tema, senza HUD: `python3 scripts/tema.py installa` e `python3 scripts/tema.py rimuovi`.
+
+Il tema aggiunge un blocco in fondo a `~/.config/gtk-3.0/gtk.css` e lo toglie alla rimozione; il resto del file non viene modificato. Le linee del dock sono calcolate sul pannello trovato al momento dell'installazione: se cambi gli elementi del dock, ripeti `tema.py installa`.
+
+Provato in contenitori con un desktop XFCE su schermo virtuale (Debian 12, Arch Linux, Slackware 15.0) a 1366×768, 1920×1080, 3840×2160 e 1080×1920: installazione e rimozione riuscite. Non ancora provato su un desktop Arch o Slackware reale, né con fattori di scala HiDPI.
+
 ## Icone del desktop (0.9.0)
 
 Icone 3D in `assets/icons/desktop/`: cartelle a colori con lo stemma in rilievo, Cestino di metallo, Home, disco rigido, tachimetro, scudo radar, mappamondo, controller e altre. Sono oggetti renderizzati in Blender, senza cornice.
@@ -158,7 +190,7 @@ Aprire **NetSkyDiver ORION** sulla Scrivania. L'installazione non attiva la rota
 
 - **Attiva ORION** mostra i pannelli e attiva la rotazione ogni 300 secondi per impostazione iniziale.
 - **Disattiva HUD** nasconde i pannelli e mantiene lo sfondo ORION e il calendario.
-- **Ripristina tema precedente** arresta ORION e ripristina lo sfondo, lo stile e la rotazione XFCE registrati su questo computer. Sospende l'avvio automatico di ORION fino alla riattivazione. I temi GTK e le icone di sistema sono indipendenti.
+- **Ripristina tema precedente** arresta ORION e ripristina lo sfondo, lo stile e la rotazione XFCE registrati su questo computer. Sospende l'avvio automatico di ORION fino alla riattivazione. Il tema e le icone si tolgono a parte con `python3 scripts/tema.py rimuovi`.
 - **Control Center** gestisce HUD, anteprime, rotazione, visibilità del calendario, luminosità, scala, posizione e avvio all'accesso.
 
 ## Monitor

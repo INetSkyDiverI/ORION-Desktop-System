@@ -1,6 +1,6 @@
 import sys
 sys.path.insert(0,'src')
-from layout import Screen,arrange,canvas,card_position
+from layout import Screen,arrange,canvas,card_position,side_panels
 import json,itertools
 config=json.load(open('config/default.json'))
 cases=[(800,600),(1024,768),(1280,720),(1366,768),(1440,900),(1920,1080),(2560,1440),(3440,1440),(3840,2160),(5120,1440),(1080,1920),(2160,3840)]
@@ -24,4 +24,15 @@ for monitors in scenarios:
             l,t,a,b=p
             u,v,r,s=q
             assert l+a<=u or u+r<=l or t+b<=v or v+s<=t,(w,h,factor,p,q)
-print(len(scenarios)*3,'layout OK')
+# monitor singoli: radar e notizie non si toccano tra loro né con rete, calendario e bordi
+for w,h in cases:
+    if w>=2560 and w/h>2:continue
+    config['Scala']=100
+    scale,boxes=arrange([Screen('A',0,0,w,h)],config)
+    radar,news=side_panels(boxes,scale,(540,294),(820,240))
+    rects=[(radar[0],radar[1],int(540*radar[2]),int(294*radar[2])),(news[0],news[1],int(820*news[2]),int(240*news[2])),boxes[2],boxes[4]]
+    for p,q in itertools.combinations(rects,2):
+        l,t,a,b=p;u,v,r,s=q
+        assert l+a<=u or u+r<=l or t+b<=v or v+s<=t,(w,h,p,q)
+    assert all(l>=0 and t>=0 and l+a<=w and t+b<=h for l,t,a,b in rects),(w,h,rects)
+print(len(scenarios)*3,'layout OK, radar e notizie separati')

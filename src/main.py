@@ -184,26 +184,26 @@ else:
         cal_x,cal_y,_,cal_h=boxes[4]
         edge=ox+width//2+int(398*scale)
         zoom=min(cal_h/radar_panel.HEIGHT,(cal_x-edge-int(30*scale))/radar_panel.WIDTH)
-        if zoom>=.6*scale:
+        single=zoom<.6*scale
+        if not single:
             w,h=radar_panel.WIDTH*zoom,radar_panel.HEIGHT*zoom
             place=(edge+(cal_x-edge-int(w))//2,cal_y+cal_h-int(h))
-        else:                                              # monitor singolo: sotto memoria, disco e rete
-            x,y,a,b=boxes[2]
-            zoom=a/radar_panel.WIDTH
-            place=(x,y+b+int(8*scale))
-            if place[1]+radar_panel.HEIGHT*zoom>cal_y:zoom=0
+        else:                                              # monitor singolo: radar e notizie si dividono lo spazio
+            (rx,ry,zoom),beside=layout.side_panels(boxes,scale,(radar_panel.WIDTH,radar_panel.HEIGHT),(news_panel.WIDTH,news_panel.HEIGHT))
+            place=(rx,ry)
         # notizie: nello spazio libero a destra, tra il riquadro della rete e il calendario
         paper=windows[9]
         _,net_y,_,net_h=boxes[2]
         gap=int(14*scale)
         top=net_y+net_h+gap
         size=min(boxes[4][2]/news_panel.WIDTH,(cal_y-gap-top)/news_panel.HEIGHT)
+        if single:size=beside[2]
         paper.set_visible(bool(c['HUD']) and size>=.6*scale)
         if paper.get_visible():
             pw,ph=int(news_panel.WIDTH*size),int(news_panel.HEIGHT*size)
             paper.zoom=size
             paper.resize(pw,ph)
-            paper.move(cal_x+boxes[4][2]-pw,top+(cal_y-gap-top-ph)//2)
+            paper.move(*(beside[:2] if single else (cal_x+boxes[4][2]-pw,top+(cal_y-gap-top-ph)//2)))
             state=news.snapshot()
             redraw(paper,pw,ph,news.version,news_panel.highlighted(state),time.strftime('%x'))
         show=c['HUD'] and zoom>0

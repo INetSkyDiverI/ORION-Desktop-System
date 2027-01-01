@@ -82,3 +82,25 @@ def card_position(boxes,scale):
     if x+w<=net_x and top+h_card<=min(cpu_y,cal_y):
         return x,top,w,h_card
     return x,min(cpu_y,cal_y)-ceil(160*scale),w,h_card
+
+
+def side_panels(boxes,scale,radar_size,news_size):
+    """Radar e notizie su monitor singolo, tra il riquadro della rete e il calendario.
+    Restituisce (x,y,zoom) per ciascuno: uno sopra l'altro se ci stanno, altrimenti affiancati."""
+    x,y,a,b=boxes[2]
+    cal_x,cal_y,cal_w,_=boxes[4]
+    rw,rh=radar_size
+    nw,nh=news_size
+    gap=ceil(14*scale)
+    top=y+b+gap
+    free=max(0,cal_y-gap-top)
+    rz,nz=a/rw,cal_w/nw
+    k=min(1,max(0,free-gap-2)/(rh*rz+nh*nz))
+    if k>=.65:
+        rz,nz=rz*k,nz*k
+        below=top+int(rh*rz)+gap
+        return ((x+a-int(rw*rz),top,rz),
+                (cal_x+cal_w-int(nw*nz),below+max(0,cal_y-gap-below-int(nh*nz))//2,nz))
+    rz,nz=min(rz,free/rh),min(nz,free/nh)
+    news=(cal_x+cal_w-int(nw*nz),top+(free-int(nh*nz))//2,nz)
+    return (min(x,news[0])-int(rw*rz)-gap,top,rz),news
