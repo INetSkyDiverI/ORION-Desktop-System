@@ -30,7 +30,12 @@
 !/tests/radar_sensor.py
 !/assets/audio/
 !/assets/audio/*.wav
-!/scripts/*.py
+!/scripts/tema.py
+!/scripts/icone-3d.py
+!/scripts/icone-3d-foglio.py
+!/scripts/cieli.py
+!/scripts/modelli.py
+!/scripts/pianeti.py
 !/assets/theme/
 !/assets/theme/*.css
 !/assets/icons/desktop/
