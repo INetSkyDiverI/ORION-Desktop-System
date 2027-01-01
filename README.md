@@ -45,15 +45,28 @@ Fondi dei riquadri, faccia dell'orologio e fotogrammi del globo sono preparati u
 ## Componenti 3D, Terra e notizie (0.7.0)
 
 - **Ora locale:** la Terra che gira, con continenti dalle immagini NASA *Blue Marble* (pubblico dominio), nuvole e atmosfera.
-- **CPU, RAM e disco:** processore, banco di memoria con luci RGB e hard disk aperto, modellati in 3D. Il processore gira più veloce sotto carico; su un Phenom II compare il chip AM3 vero, con i suoi 938 piedini.
+- **CPU, RAM e disco:** processore, banco di memoria con luci RGB e hard disk aperto, modellati in 3D. L'animazione accelera sotto carico; su un Phenom II compare il chip AM3 vero.
 - **Rete:** l'HUD riconosce il collegamento. Con il cavo mostra una porta Ethernet (con la velocità del collegamento), con il Wi-Fi un adattatore a due antenne che emette onde radio (con la qualità del segnale). LED, impulsi e onde accelerano con il traffico.
 - **Stato del sistema:** due strumenti da cruscotto in 3D con la temperatura di CPU e GPU: ghiera cromata, scala da 20° a 100° verde, ambra e rossa, lancetta e valore in cifre.
 - **Meteo:** nel riquadro Desktop System, con una finestra sul cielo animata: sole, luna con le stelle, nuvole che scorrono, pioggia, fulmini, neve e nebbia, di giorno e di notte (i cieli sono generati da `scripts/cieli.py`). I dati sono di [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, uso non commerciale), riletti ogni 15 minuti; vengono inviate solo le coordinate della località. La località predefinita è Roma: per cambiarla creare `~/.config/orion-meteo.json`, per esempio `{"nome":"Milano","lat":45.46,"lon":9.19}`.
-- **Notizie:** tra il riquadro della rete e il calendario, tre titoli dell'ANSA e tre su attacchi informatici (Cybersecurity360, securityinfo.it e gli avvisi dell'ACN/CSIRT Italia), in ambra. Feed RSS pubblici, per uso personale, riletti ogni 10 minuti; un clic apre l'articolo nel browser. Con il meteo, sono gli unici collegamenti a Internet fatti dall'HUD.
+- **Notizie:** tra il riquadro della rete e il calendario, due titoli dell'ANSA, due di cronaca di Latina ([Latina Corriere](https://www.latinacorriere.it/)) e due su attacchi informatici (Cybersecurity360, securityinfo.it e gli avvisi dell'ACN/CSIRT Italia). Feed RSS pubblici, per uso personale, riletti ogni 10 minuti; un clic apre l'articolo nel browser. Con il meteo, sono gli unici collegamenti a Internet fatti dall'HUD.
 
 I fotogrammi sono resi in anticipo con Blender (`scripts/modelli.py`): animarli costa solo una copia. I nomi dei prodotti appartengono ai rispettivi proprietari.
 
 **Leggerezza (0.7.7):** le animazioni ridisegnano solo la loro piccola zona, si fermano sotto le finestre ingrandite o a schermo intero, e in memoria resta solo l'animazione del tempo in corso. Dalla 0.7.9 la posizione delle finestre viene ricordata invece di essere richiesta al server grafico a ogni fotogramma, e i cieli calmi si aggiornano la metà delle volte.
+
+## Marchio, core e notizie (0.8.0)
+
+- **Marchio:** NetSkyDiver olografico, con una linea di scansione che attraversa le lettere e un satellite con la scia che orbita attorno al nome, passando davanti e dietro.
+- **Core logici:** un indicatore a LED a 20 segmenti per ogni core, verde, giallo o rosso secondo il carico.
+- **Processore Phenom II:** il chip dondola mostrando sempre il coperchio, senza girare su se stesso né capovolgersi.
+- **Notizie:** ora di pubblicazione in targhette colorate, legenda Italia/Latina/Hacker, cronaca di Latina e titolo in evidenza più leggibile.
+
+- **Pianeti:** nella scheda astronomica Sole e pianeti ruotano in 3D con l'inclinazione vera dell'asse (Venere al contrario, Urano coricato). I periodi sono compressi per rendere visibile il movimento, mantenendo l'ordine: Giove il più veloce, Venere il più lento. Le galassie restano ferme. Mappe di [Solar System Scope](https://www.solarsystemscope.com/textures/) (CC BY 4.0), resi con `scripts/pianeti.py`.
+
+- **Porte USB:** a sinistra della memoria, le prese del computer con quelle libere e occupate; con la versione (3.0 o 2.0) di ciascuna; a prese vuote una penna 3D mostra l'inserimento, inserendo una penna o un disco compare il suo modello con lo spazio libero. Il computer non sa quali porte del chip hanno una presa vera: si parte dalle USB 3.0 e da quelle occupate, e le altre si imparano la prima volta che ci si inserisce qualcosa (`~/.config/orion-usb.json`).
+
+**Leggerezza (0.8.0):** le parti ferme della scheda astronomica, del marchio e delle porte USB sono conservate in memoria; il pianeta si ridisegna solo quando cambia fotogramma.
 
 ## NetSkyRadar
 

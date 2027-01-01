@@ -1,4 +1,4 @@
-from orion_type import write,wordmark
+from orion_type import write
 import glass,clock_panel,holo
 import datetime,math,cairo,gi
 from functools import lru_cache
@@ -21,7 +21,7 @@ peach=(255,173,136)
 sky=(135,198,255)
 rose=(255,166,209)
 titles={'ORA':sky,'DESKTOP':ice,'MEMORIA':aqua,'DISCO':gold,
-        'RETE':mint,'CARICO':sky,'CORE':lilac,'STATO':aqua}
+        'RETE':mint,'PORTE':mint,'CARICO':sky,'CORE':lilac,'STATO':aqua}
 
 @lru_cache(maxsize=12)
 def frame(w,h):
@@ -57,6 +57,51 @@ def calendar_face(day):
     panel.save(stream,'PNG')
     stream.seek(0)
     return cairo.ImageSurface.create_from_png(stream)
+
+SEGMENTS=20
+
+def load_text(g,value,name,tone):
+    """Sotto l'anello: la percentuale in cifre luminose come l'orologio e il processore, centrati."""
+    for weight,alpha in ((5.6,.10),(3.6,.22),(2.1,1)):
+        write(g,120,197,value,27,6,tone,weight,alpha)
+    layout=PangoCairo.create_layout(g)
+    desc=Pango.FontDescription('Noto Sans Display Semi-Condensed Bold');desc.set_absolute_size(13*Pango.SCALE)
+    layout.set_font_description(desc);layout.set_text(name,-1)
+    layout.set_width(196*Pango.SCALE);layout.set_ellipsize(Pango.EllipsizeMode.END)
+    width=layout.get_pixel_size()[0]
+    g.set_source_rgb(*(v/255 for v in lilac));g.move_to(120-width/2,231);PangoCairo.show_layout(g,layout)
+    side=(208-width)/2-8                                   # due filetti ai lati del nome
+    if side>6:
+        for x in (16,224-side):
+            g.rectangle(x,240,side,1);g.set_source_rgba(*(v/255 for v in lilac),.45);g.fill()
+
+def core_bars(g,text,cores,c):
+    """Un indicatore a LED per ogni core: il colore dice quanto è carico."""
+    spacing=170/max(1,len(cores))
+    high=max(3,min(17,spacing*.62))
+    size=16 if spacing>=18 else max(9,spacing)
+    for i,v in enumerate(cores):
+        mid=60+spacing*i+spacing/2-2
+        tone=core_color(round(v),c['warning'][0])
+        rgb=[n/255 for n in tone]
+        text(274,mid-size*.68,f'Core {i}',size,sky,70)
+        g.new_path();g.rectangle(341,mid-high/2-2,146,high+4)             # sede scura della barra
+        g.set_source_rgba(.01,.05,.10,.55);g.fill_preserve()
+        g.set_source_rgba(.62,.75,.90,.22);g.set_line_width(1);g.stroke()
+        lit=min(SEGMENTS,math.ceil(v*SEGMENTS/100-.2)) if v>=1 else 0
+        for k in range(SEGMENTS):
+            x=344+k*7
+            if k<lit:
+                shine=cairo.LinearGradient(0,mid-high/2,0,mid+high/2)
+                shine.add_color_stop_rgb(0,*(min(1,n*.45+.55) for n in rgb))
+                shine.add_color_stop_rgb(.38,*rgb)
+                shine.add_color_stop_rgb(1,*(n*.55 for n in rgb))
+                g.rectangle(x-1,mid-high/2-1,7,high+2);g.set_source_rgba(*rgb,.20);g.fill()
+                g.rectangle(x,mid-high/2,5,high);g.set_source(shine);g.fill()
+            else:
+                g.rectangle(x,mid-high/2,5,high);g.set_source_rgba(.50,.65,.85,.13);g.fill()
+        value=f'{round(v)}%'
+        text(541-len(value)*size*.6,mid-size*.68,value,size,tone,60)
 
 def panels(window,g,c,items):
     """Fondo dei riquadri (vetro, cornice, titolo): si rifà solo se cambia qualcosa."""
@@ -117,7 +162,6 @@ def draw(window,g,data,c):
         if label:
             height=21 if r>50 else 14
             write(g,x,y-height/2,f'{value:.0f}%',height,4,tone)
-    def degrees(v):return 'N/D' if v is None else f'{v:g} °C'
     def beam(points):
         line(points,(3,15,27),7,.8)
         line(points,(92,183,240),5,.18)
@@ -136,67 +180,80 @@ def draw(window,g,data,c):
         g.paint()
         return True
     if window.kind==6:
+        screen=g
+        scale=g.get_matrix().xx
         span,center,start,base,end=window.route
-        for edge,y,d in ((0,start,1),(span,end,-1)):
-            length=abs(center-edge)
-            gap=length-398
-            if gap<1:continue
-            shoulder=min(gap*.42,abs(y-base)+112)
-            def rail(points,col=ice,size=1,opacity=1):
-                line([(edge+d*x,v) for x,v in points],col,size,opacity)
-            beam([(edge,y),(edge+d*max(0,shoulder-abs(y-base)),y),
-                  (edge+d*shoulder,base),(center-d*398,base)])
-            rail([(0,y),(min(38,gap*.25),y)],ink,4)
-            if gap>185:
-                for i in range(4):
-                    t=48+i*10
-                    rail([(t,y+5),(t+7,y-5)],ice,3,1-.16*i)
-                star(edge+d*shoulder,base,3)
-                rail([(gap-47,base-8),(gap-38,base-17),(gap-5,base-17)],ice,1.5)
-            if gap>360:
-                rail([(shoulder+21,base+12),(shoulder+33,base+24),
-                      (gap-67,base+24),(gap-43,base)],ice,1.2,.78)
-                rail([(shoulder+37,base+17),(shoulder+99,base+17)],ice,3)
-                for i in range(7):
-                    t=gap-80-i*9
-                    rail([(t,base+18),(t+3,base+12)],ice,1.6,.8-i*.05)
-        name,kind,distance=window.astro
-        left=center-398
-        top=base-69
-        glass.under(g,left,top,796,138)
-        g.set_source_surface(frame(796,138),left,top)
-        g.paint_with_alpha(min(1,c['Opacità']/85))
-        text(left+35,top+18,'OGGETTO CELESTE',16,ice,292)
-        text(left+33,top+38,name,26 if len(name)>12 else 33,gold,294)
-        text(left+34,top+90,kind,18,aqua,293)
-        text(center+76,top+19,'DISTANZA DALLA TERRA',17,ice,295)
-        text(center+76,top+51,distance,22 if len(distance)>21 else 24,mint,299)
-        text(center+76,top+93,'NASA  /  HUBBLE' if 'Galassia' in kind else 'STIMA ORBITALE  ·  '+now.strftime('%d.%m.%Y'),15,sky,293)
-        g.save()
-        g.translate(center,base)
-        g.new_path()
-        g.arc(0,0,51,0,math.tau)
-        color((3,12,22),.89)
-        g.fill()
-        for radius,angle,extent,thick in [(51,0,math.tau,1.6),(45,.28,2.1,3),(45,3.42,2.1,3),(57,4.14,1.15,1)]:
+        body=window.body.stem.split('_')[1]
+        key=(scale,c['Opacità'],c['Luce'],glass.key(),glass.view.get('origin'),window.route,window.body,window.astro,now.date())
+        if getattr(window,'content_key',None)!=key:
+            surface=screen.get_target().create_similar(cairo.CONTENT_COLOR_ALPHA,math.ceil(span*scale),math.ceil((base+90)*scale+abs(end-base)*scale))
+            g=cairo.Context(surface);g.scale(scale,scale)
+            span,center,start,base,end=window.route
+            for edge,y,d in ((0,start,1),(span,end,-1)):
+                length=abs(center-edge)
+                gap=length-398
+                if gap<1:continue
+                shoulder=min(gap*.42,abs(y-base)+112)
+                def rail(points,col=ice,size=1,opacity=1):
+                    line([(edge+d*x,v) for x,v in points],col,size,opacity)
+                beam([(edge,y),(edge+d*max(0,shoulder-abs(y-base)),y),
+                      (edge+d*shoulder,base),(center-d*398,base)])
+                rail([(0,y),(min(38,gap*.25),y)],ink,4)
+                if gap>185:
+                    for i in range(4):
+                        t=48+i*10
+                        rail([(t,y+5),(t+7,y-5)],ice,3,1-.16*i)
+                    star(edge+d*shoulder,base,3)
+                    rail([(gap-47,base-8),(gap-38,base-17),(gap-5,base-17)],ice,1.5)
+                if gap>360:
+                    rail([(shoulder+21,base+12),(shoulder+33,base+24),
+                          (gap-67,base+24),(gap-43,base)],ice,1.2,.78)
+                    rail([(shoulder+37,base+17),(shoulder+99,base+17)],ice,3)
+                    for i in range(7):
+                        t=gap-80-i*9
+                        rail([(t,base+18),(t+3,base+12)],ice,1.6,.8-i*.05)
+            name,kind,distance=window.astro
+            left=center-398
+            top=base-69
+            glass.under(g,left,top,796,138)
+            g.set_source_surface(frame(796,138),left,top)
+            g.paint_with_alpha(min(1,c['Opacità']/85))
+            text(left+35,top+18,'OGGETTO CELESTE',16,ice,292)
+            text(left+33,top+38,name,26 if len(name)>12 else 33,gold,294)
+            text(left+34,top+90,kind,18,aqua,293)
+            text(center+76,top+19,'DISTANZA DALLA TERRA',17,ice,295)
+            text(center+76,top+51,distance,22 if len(distance)>21 else 24,mint,299)
+            text(center+76,top+93,'NASA  /  HUBBLE' if 'Galassia' in kind else 'STIMA ORBITALE  ·  '+now.strftime('%d.%m.%Y'),15,sky,293)
+            g.save()
+            g.translate(center,base)
             g.new_path()
-            g.arc(0,0,radius,angle,angle+extent)
-            color(ice,.93)
-            g.set_line_width(thick)
-            g.stroke()
-        for i in range(36):
-            a=math.tau*i/36
-            line([(math.cos(a)*r,math.sin(a)*r) for r in (53,60 if i%3==0 else 56)],ice,1,.75)
-        g.save()
-        g.new_path()
-        g.arc(0,0,42,0,math.tau)
-        g.clip()
-        g.scale(84/192,84/192)
-        g.set_source_surface(thumbnail(window.body),-96,-96)
-        g.get_source().set_filter(cairo.FILTER_BEST)
-        g.paint()
-        g.restore()
-        g.restore()
+            g.arc(0,0,51,0,math.tau)
+            color((3,12,22),.89)
+            g.fill()
+            for radius,angle,extent,thick in [(51,0,math.tau,1.6),(45,.28,2.1,3),(45,3.42,2.1,3),(57,4.14,1.15,1)]:
+                g.new_path()
+                g.arc(0,0,radius,angle,angle+extent)
+                color(ice,.93)
+                g.set_line_width(thick)
+                g.stroke()
+            for i in range(36):
+                a=math.tau*i/36
+                line([(math.cos(a)*r,math.sin(a)*r) for r in (53,60 if i%3==0 else 56)],ice,1,.75)
+            if body not in holo.SPIN:
+                g.save()                                           # galassie: immagine ferma
+                g.new_path()
+                g.arc(0,0,42,0,math.tau)
+                g.clip()
+                g.scale(84/192,84/192)
+                g.set_source_surface(thumbnail(window.body),-96,-96)
+                g.get_source().set_filter(cairo.FILTER_BEST)
+                g.paint()
+                g.restore()
+            g.restore()
+            window.content_key,window.content=key,surface
+            g=screen
+        g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
+        holo.planet(g,body,center,base,1)
         return True
     if window.kind>=4:
         span,start,end=window.route
@@ -235,11 +292,11 @@ def draw(window,g,data,c):
             text(268,62,distro,19,lilac,322)
             text(268,97,kernel,19,sky,322)
             line([(250,24),(250,129)],ice,1,.55)
-            wordmark(g)
             window.content_key,window.content=key,surface
             g=screen
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
         meteo.animate(g,light)
+        holo.logo(g,light)
     elif window.kind==2:
         panels(window,g,c,((0,0,384,158,'MEMORIA RAM'),(396,0,384,158,'DISCO   /'),(263,170,517,229,'RETE    /    '+dev)))
         screen=g
@@ -285,19 +342,10 @@ def draw(window,g,data,c):
             g=cairo.Context(surface);g.scale(scale,scale)
             for edge in (240,562):
                 line([(edge,130),(edge+12,130)],ice,3)
-            ring(120,130,62,cpu,tone,False)
-            holo.halo(g,120,130,60,tone,min(1,c['Luce']/100+.1))
-            text(38,203,f'{cpu:.0f}%',25,tone)
-            text(118,207,degrees(None if temp is None else round(temp,1)),19,peach)
-            text(38,229,model.upper(),13,lilac,190)
-            for i,v in enumerate(cores):
-                y=52+166*i/max(1,len(cores)-1)
-                text(278,y,f'Core {i}',16,sky)
-                line([(342,y+12),(480,y+12)],ice,5,.22)
-                percent=round(v)
-                tone=core_color(percent,c['warning'][0])
-                line([(342,y+12),(342+1.38*v,y+12)],tone,6)
-                text(493,y,f'{percent}%',16,tone)
+            ring(120,122,62,cpu,tone,False)
+            holo.halo(g,120,122,60,tone,min(1,c['Luce']/100+.1))
+            load_text(g,f'{cpu:.0f}%',model.upper(),tone)
+            core_bars(g,text,cores,c)
             state=['OPTIMAL','WARNING','CRITICAL'][level]
             text(948-len(state)*11,18,state,18,[(140,238,191),amber,(255,105,92)][level])
             # due strumenti da cruscotto: temperatura di CPU e GPU
@@ -309,5 +357,5 @@ def draw(window,g,data,c):
             g=screen
         g.save();g.identity_matrix();g.set_source_surface(window.content,0,0);g.paint();g.restore()
         light=min(1,c['Luce']/100+.1)
-        holo.draw(g,'cpu',120,130,60,light,4+cpu/100*12)
+        holo.draw(g,'cpu',120,122,60,light,4+cpu/100*12)
     return True

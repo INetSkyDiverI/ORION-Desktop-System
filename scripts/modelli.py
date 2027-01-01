@@ -229,12 +229,9 @@ def phenom():
     text('1090T  BLACK EDITION',.095,(0,-.32,z),ink,p)
     text('\u00a9 2009 AMD',.085,(0,-.52,z),ink,p)
     lights((.3,.8,1));camera(47,3.05,(0,0,-.02))
-    def smooth(a,b,t):
-        u=min(1,max(0,(t-a)/(b-a)));return u*u*(3-2*u)
-    def step(k):
-        t=k/FRAMES
-        flip=math.pi*(smooth(.50,.66,t)+smooth(.84,1.0,t))  # si capovolge e mostra i piedini
-        p.rotation_euler=(flip,0,t*math.tau)
+    def step(k):                                           # dondola mostrando solo il coperchio: niente giri né capovolgimenti
+        t=k/FRAMES*math.tau
+        p.rotation_euler=(math.radians(4)*math.cos(t),math.radians(5)*math.sin(t),math.radians(24)*math.sin(t))
     return step,232
 
 # ------------------------------------------------------------------ Terra (immagini NASA Visible Earth, pubblico dominio)
@@ -393,6 +390,62 @@ def wifi():
             mix.inputs['Fac'].default_value=(1-grow)**1.3
     return step,288
 
+# ------------------------------------------------------------------ penna e disco USB per il riquadro delle porte
+def rock(p):
+    def step(k):                                           # dondola come il processore
+        t=k/FRAMES*math.tau
+        p.rotation_euler=(math.radians(5)*math.cos(t),0,math.radians(32)*math.sin(t))
+    return step
+
+def stick():
+    p=pivot();turn=pivot();turn.parent=p;turn.rotation_euler=(0,0,math.radians(28))
+    body=mat('body',(.015,.16,.55),.75,.28);metal=mat('metal',(.70,.72,.76),1,.24);dark=mat('dark',(.01,.012,.016),.3,.5)
+    gold=mat('gold',(1.0,.66,.22),1,.24);ink=mat('ink',(.85,.92,1),.2,.4,(.6,.8,1),.5)
+    box(1.35,.62,.26,-.28,0,-.13,body,turn,.09,cut=.08)
+    box(.12,.64,.28,.44,0,-.14,metal,turn,.02)
+    box(.66,.46,.19,.83,0,-.095,metal,turn,.012)          # spina USB-A
+    for y in (-.11,.11):box(.15,.10,.006,.88,y,.095,dark,turn,0)
+    for i in range(4):box(.20,.045,.004,1.04,-.12+i*.08,.096,gold,turn,0)
+    box(.10,.30,.012,-.86,0,.13,metal,turn,.004)
+    text('NetSkyDiver',.17,(-.22,.06,.135),ink,turn);text('USB 3.0',.11,(-.22,-.15,.135),ink,turn)
+    lights((.3,.75,1));camera(46,2.75,(0,0,0))
+    return rock(p),168
+
+def external():
+    p=pivot();shell=mat('shell',(.045,.05,.064),.85,.30);edge=mat('edge',(.55,.58,.64),1,.22)
+    dark=mat('dark',(.008,.01,.013),.3,.5);ink=mat('ink',(.85,.92,1),.2,.4,(.6,.8,1),.5)
+    led=mat('led',(.02,.02,.02),0,.3,(.1,.75,1),4)
+    box(1.30,1.85,.24,0,0,-.12,shell,p,.08,cut=.18)
+    box(1.08,1.62,.014,0,0,.12,edge,p,.01,cut=.14)
+    box(1.02,1.56,.016,0,0,.124,shell,p,.01,cut=.12)
+    text('NetSkyDiver',.17,(0,.18,.15),ink,p);text('USB  HARD DISK',.095,(0,-.08,.15),ink,p)
+    box(.20,.035,.02,0,-.66,.135,led,p,.004)
+    box(.22,.05,.08,0,-.93,-.04,dark,p,.005)
+    lights((.3,.75,1));camera(46,3.05,(0,0,0))
+    return rock(p),168
+
+def insert():
+    """Presa libera: la penna si avvicina, entra, si accende la spia ed esce."""
+    metal=mat('metal',(.70,.72,.76),1,.24);dark=mat('dark',(.006,.008,.012),.3,.5);body=mat('body',(.015,.16,.55),.75,.28)
+    blue=mat('blue',(.02,.20,.75),.2,.35);gold=mat('gold',(1.0,.66,.22),1,.24);led=mat('led',(.02,.02,.02),0,.3,(.15,1,.55),0)
+    sock=pivot();pen=pivot()
+    for w,h,y,z in ((.42,.06,0,.13),(.42,.06,0,-.19),(.42,.26,.28,-.13),(.42,.26,-.28,-.13)):box(w,.62 if h<.1 else .06,h,.62,y,z,metal,sock,.012)
+    box(.08,.56,.28,.80,0,-.14,dark,sock,0);box(.28,.40,.07,.62,0,-.02,blue,sock,.006)
+    box(.16,.80,.52,.91,0,-.26,dark,sock,.05);box(.05,.24,.03,.91,0,.27,led,sock,.005)
+    box(.95,.56,.24,-.55,0,-.12,body,pen,.09,cut=.08);box(.10,.58,.26,-.07,0,-.13,metal,pen,.02)
+    box(.52,.42,.18,.22,0,-.09,metal,pen,.012)
+    for i in range(4):box(.16,.04,.004,.34,-.105+i*.07,.091,gold,pen,0)
+    turn=pivot();sock.parent=turn;pen.parent=turn;turn.rotation_euler=(0,0,math.radians(-24))
+    lights((.3,.75,1));camera(40,2.85,(0,0,0))
+    def smooth(a,b,t):
+        u=min(1,max(0,(t-a)/(b-a)));return u*u*(3-2*u)
+    def step(k):
+        t=k/FRAMES
+        inside=smooth(.10,.45,t)-smooth(.70,.95,t)
+        pen.location=(-.50+.80*inside,0,0)
+        next(n for n in led.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Emission Strength'].default_value=5*smooth(.44,.50,t)*(1-smooth(.70,.74,t))
+    return step,168
+
 # ------------------------------------------------------------------ strumenti da cruscotto: la lancetta la disegna l'HUD
 def gauges():
     chrome=mat('chrome',(.80,.83,.90),1,.13);rim=mat('rim',(.05,.06,.085),.9,.28)
@@ -439,7 +492,7 @@ def gauges():
             for part in parts:part.hide_render=i!=k
     return step,368,2
 
-ALL={'quadranti':gauges,'wifi':wifi,'rete':net,'terra':earth,'cpu':cpu,'ram':ram,'disco':disk,'cpu-phenom-ii':phenom}
+ALL={'usb-vuoto':insert,'usb-penna':stick,'usb-disco':external,'quadranti':gauges,'wifi':wifi,'rete':net,'terra':earth,'cpu':cpu,'ram':ram,'disco':disk,'cpu-phenom-ii':phenom}
 for name,build in ((n,ALL[n]) for n in (os.environ.get('SOLO') or ','.join(ALL)).split(',')):
     scene=reset();step,size,*count=build();count=count[0] if count else FRAMES
     scene.render.resolution_x=scene.render.resolution_y=size

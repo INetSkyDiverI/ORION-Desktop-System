@@ -30,7 +30,7 @@ if control:
     center.open_center()
 else:
     windows=[]
-    import threat_monitor,radar_panel,radar_detail,radar_siren,glass,clock_panel,holo,news_panel,meteo
+    import usb_panel,threat_monitor,radar_panel,radar_detail,radar_siren,glass,clock_panel,holo,news_panel,meteo
     news=news_panel.Feed().start()
     weather=meteo.start()
     try:
@@ -57,6 +57,12 @@ else:
         g.paint()
         g.set_operator(cairo.OPERATOR_OVER)
         glass.view['origin']=tuple(where(w))
+        if w.kind==10:
+            g.scale(c['Scala']/100,c['Scala']/100)
+            hud.panels(w,g,c,((0,0,usb_panel.WIDTH,usb_panel.HEIGHT,'PORTE USB'),))
+            light=min(1,c['Luce']/100+.1)
+            usb_panel.draw(w,g,light)
+            return True
         if w.kind==8:
             radar_panel.draw(g,threats.snapshot(),c,w.zoom)
             return True
@@ -126,9 +132,21 @@ else:
             elif w.kind==0 or ticks[0]%2==0 or not hasattr(w,'layer'):       # misure ogni 2 secondi
                 w.data=data
                 w.queue_draw()
+        # porte USB: a sinistra della memoria, se c'è posto
+        usb=windows[10]
+        mx,my,_,_=boxes[2]
+        left_of=mx-int((usb_panel.WIDTH+12)*scale)
+        room=bool(c['HUD']) and left_of>=boxes[1][0]+boxes[1][2]
+        usb.set_visible(room)
+        if room:
+            if ticks[0]%2==1:usb_panel.scan()              # ogni 2 secondi
+            usb.resize(int(usb_panel.WIDTH*scale)+int(12*scale)+1,int(usb_panel.HEIGHT*scale))
+            usb.move(left_of,my)
+            redraw(usb,usb_panel.signature())
         for w,(left,right) in zip(windows[4:6],[(0,1),(1,2)]):
             x,y,a,_=boxes[left]
             end,z,_,_=boxes[right]
+            if right==2 and room:end=left_of                  # il binario si ferma alle porte USB
             span=end-x-a
             show=c['HUD'] and span>115*scale and abs(y-z)<100*scale
             w.set_visible(show)
@@ -198,7 +216,7 @@ else:
             state=threats.snapshot()
             redraw(radar,rw,rh,state['level'],state.get('paused'),state.get('ready'),state.get('sensor'),radar_panel.summary(state),radar_panel.pending(),radar_panel.siren_on,int(time.time())//30)
         return True
-    for i in range(10):
+    for i in range(11):
         w=Gtk.Window()
         w.kind=i
         w.set_visual(w.get_screen().get_rgba_visual())
@@ -260,10 +278,20 @@ else:
         zoom=c['Scala']/100
         slow=2 if level>=2 else 1
         # (finestra, zona, ogni quanti battiti, sfasamento): le lente si alternano
-        for window,spot,every,shift in ((windows[3],holo.area(120,130,60),1,0),
+        usb=windows[10]
+        if usb.get_visible() and not hidden(usb):
+            usb.queue_draw_area(*(int(v*zoom) for v in usb_panel.AREA))
+        bridge=windows[6]
+        if bridge.get_visible() and not hidden(bridge) and getattr(bridge,'body',None) and bridge.body.stem.split('_')[1] in holo.SPIN:
+            turn=holo.planet_frame(bridge.body.stem.split('_')[1])
+            if turn!=getattr(bridge,'turn',None):
+                bridge.turn=turn
+                spot=holo.area(bridge.route[1],bridge.route[3],holo.PLANET_RADIUS)
+                bridge.queue_draw_area(*(int(v*zoom) for v in spot))
+        for window,spot,every,shift in ((windows[3],holo.area(120,122,60),1,0),
                                         (windows[2],holo.area(350,288,68),1,0),
                                         (windows[2],holo.area(70,98,39),2,0),(windows[2],holo.area(466,98,40),2,0),
-                                        (windows[0],clock_panel.DIAL_AREA,2,1),(windows[1],meteo.AREA,meteo.every(),0)):
+                                        (windows[0],clock_panel.DIAL_AREA,2,1),(windows[1],holo.LOGO_AREA,1,0),(windows[1],meteo.AREA,meteo.every(),0)):
             if (beat[0]+shift)%(every*slow)==0 and window.get_visible() and not hidden(window):
                 window.queue_draw_area(*(int(v*zoom) for v in spot))
         GLib.timeout_add(55 if level>=2 else 150,animate)  # a riposo circa 7 volte al secondo, in allarme 18
