@@ -1,8 +1,21 @@
 import time,datetime
+from pathlib import Path
 import wallpaper_manager as wall
 from settings import transaction
 
+def boot_id():
+    return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+
 def refresh(c):
+    boot=boot_id()
+    if c['Rotazione'] and c.get('boot')!=boot:
+        # Primo giro dopo un riavvio: si riparte dal Sole (primo file in ordine).
+        with transaction() as current:
+            if not current['Rotazione']:return
+            current.update(index=0,queue=[],boot=boot)
+            wall.change(current,0)
+            current['due']=time.time()+current['Secondi']
+        return
     active=wall.state.exists()
     due=c.get('due',0)
     now=time.time()

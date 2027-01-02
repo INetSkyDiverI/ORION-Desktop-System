@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory(dir='tests') as tmp:
     path=Path(tmp)
     settings.config=path/'test.json'
     c=json.loads(settings.defaults.read_text())
-    c.update(Rotazione=True,Secondi=10)
+    c.update(Rotazione=True,Secondi=10,boot=__import__('rotation').boot_id())
     settings.config.write_text(json.dumps(c))
     wall.state=path/'state'
     wall.folder=path.resolve()
