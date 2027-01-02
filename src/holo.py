@@ -19,7 +19,9 @@ def area(cx,cy,r):
 
 def strip(kind,target,pixels):
     """La striscia dei fotogrammi ridotta alla misura sullo schermo (con un buon filtro), una volta sola."""
-    if kind not in _strips or _strips[kind][0]!=pixels:
+    # una voce per misura: lo stesso modello (la Terra) serve all'orologio e alla scheda, in due grandezze
+    if (kind,pixels) not in _strips:
+        for old in [k for k in _strips if k[0]==kind][:-1]:del _strips[old]      # al massimo due misure per modello
         source=cairo.ImageSurface.create_from_png(os.path.join(FOLDER,FILES[kind]))
         size=source.get_height();count=source.get_width()//size
         small=cairo.ImageSurface(cairo.FORMAT_ARGB32,pixels*count,pixels)
@@ -29,8 +31,8 @@ def strip(kind,target,pixels):
             g.set_source_surface(source,-i*size,0);g.get_source().set_filter(cairo.FILTER_GOOD);g.paint();g.restore()
         kept=target.create_similar(cairo.CONTENT_COLOR_ALPHA,pixels*count,pixels)
         g=cairo.Context(kept);g.set_source_surface(small,0,0);g.paint()
-        _strips[kind]=(pixels,kept,count)
-    return _strips[kind][1:]
+        _strips[kind,pixels]=(kept,count)
+    return _strips[kind,pixels]
 
 def blit(g,kind,cx,cy,r,turn,light):
     """Copia il fotogramma al punto turn (0…1) del giro, grande 2r."""
@@ -156,7 +158,7 @@ def planet(g,name,cx,cy,light,now=None):
     if kind!='earth':
         FILES[kind]=f'pianeta-{name.lower()}.png'
         if not os.path.exists(os.path.join(FOLDER,FILES[kind])):return False
-    for other in [k for k in _strips if k.startswith('planet-') and k!=kind]:del _strips[other]   # uno solo in memoria
+    for other in [k for k in _strips if k[0].startswith('planet-') and k[0]!=kind]:del _strips[other]   # uno solo in memoria
     period=12*SPIN[name]**.3
     blit(g,kind,cx,cy,58 if name=='Saturno' else 49,(time.time() if now is None else now)%period/period,light)
     return True

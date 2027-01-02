@@ -2,7 +2,7 @@
 
 HUD locale per **XFCE con X11, compositing e xfdesktop**, per Debian 12, Arch Linux e Slackware 15. GTK 3, Cairo, Python 3 e psutil. Include 14 sfondi panoramici, Calendario Terrestre, telemetria, logo NetSkyDiver, scheda astronomica sincronizzata, riquadri in vetro smerigliato e **NetSkyRadar**, il radar che avvisa di scansioni e attacchi. Nessun servizio cloud necessario.
 
-## Installazione completa: HUD, sfondi, tema e icone (1.0.2)
+## Installazione completa: HUD, sfondi, tema e icone (1.0.3)
 
 Dopo ogni riavvio del computer la rotazione riparte dal Sole e prosegue nell'ordine del Sistema Solare, poi le galassie.
 
