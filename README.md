@@ -2,7 +2,7 @@
 
 HUD locale per **XFCE con X11, compositing e xfdesktop**, per Debian 12, Arch Linux e Slackware 15. GTK 3, Cairo, Python 3 e psutil. Include 14 sfondi panoramici, Calendario Terrestre, telemetria, logo NetSkyDiver, scheda astronomica sincronizzata, riquadri in vetro smerigliato e **NetSkyRadar**, il radar che avvisa di scansioni e attacchi. Nessun servizio cloud necessario.
 
-## Installazione completa: HUD, sfondi, tema e icone (1.0.1)
+## Installazione completa: HUD, sfondi, tema e icone (1.0.2)
 
 Dopo ogni riavvio del computer la rotazione riparte dal Sole e prosegue nell'ordine del Sistema Solare, poi le galassie.
 
@@ -52,6 +52,16 @@ python3 scripts/icone-3d-foglio.py /tmp/icone-render assets/icons/desktop docs/s
 - **Programmi:** nel file `.desktop` scrivi il percorso del PNG in `Icon=`.
 - **Cartelle sul desktop XFCE:** xfdesktop 4.18 ignora l'icona impostata da Thunar. Copia il PNG nella cartella come `folder.jpg` e attiva le anteprime del desktop (`/desktop-icons/show-thumbnails` in `xfce4-desktop`).
 - **Cestino, Home, File system:** servono in un tema di icone con i nomi `user-trash`, `user-home`, `drive-harddisk`.
+
+## Dal Sole a Nettuno
+
+Schermate con dati dimostrativi, nell'ordine in cui ruotano gli sfondi.
+
+| | | |
+|:-:|:-:|:-:|
+| [![Sole con HUD](docs/screenshots/pianeti/01_sole.jpg)](docs/screenshots/pianeti/01_sole.jpg)<br>Sole | [![Mercurio con HUD](docs/screenshots/pianeti/02_mercurio.jpg)](docs/screenshots/pianeti/02_mercurio.jpg)<br>Mercurio | [![Venere con HUD](docs/screenshots/pianeti/03_venere.jpg)](docs/screenshots/pianeti/03_venere.jpg)<br>Venere |
+| [![Terra con HUD](docs/screenshots/pianeti/04_terra.jpg)](docs/screenshots/pianeti/04_terra.jpg)<br>Terra | [![Marte con HUD](docs/screenshots/pianeti/05_marte.jpg)](docs/screenshots/pianeti/05_marte.jpg)<br>Marte | [![Giove con HUD](docs/screenshots/pianeti/06_giove.jpg)](docs/screenshots/pianeti/06_giove.jpg)<br>Giove |
+| [![Saturno con HUD](docs/screenshots/pianeti/07_saturno.jpg)](docs/screenshots/pianeti/07_saturno.jpg)<br>Saturno | [![Urano con HUD](docs/screenshots/pianeti/08_urano.jpg)](docs/screenshots/pianeti/08_urano.jpg)<br>Urano | [![Nettuno con HUD](docs/screenshots/pianeti/09_nettuno.jpg)](docs/screenshots/pianeti/09_nettuno.jpg)<br>Nettuno |
 
 ## Schermate
 
